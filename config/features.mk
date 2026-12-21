@@ -439,11 +439,18 @@ CONFIG_HOST_VOICE ?= n
 # packets, as a host on the PPP link sends them; with it the air queue and the data core are built. About 2 KB of code
 # and 2 KB of RAM. Needs DMR, APRS_AFSK (the callsign) and DEBUGLINK. Off unless a board's config.mk turns it on
 CONFIG_HOST_DGRAM ?= n
+# APRS on the Kerchunk link (core/klink, docs/spec/kerchunk-link.md): the network of Kerchunk Deck radios on a 70 cm
+# channel, on its shared level, which an FM radio makes and hears through its audio path. APRS's page gets a Kerchunk
+# link switch; with it on, APRS's frames go out as the link's bursts on its channel (as PCM on the board's tones path)
+# and its receive path listens for them. About 7 KB of code and 0.6 KB of RAM; its 2 KB of modem state come from the
+# RTOS heap only while it sends or listens. Needs APRS_RX (the receive path, the PCM path to the transmitter). Off unless a board's config.mk
+# turns it on
+CONFIG_KERCHUNK_LINK ?= n
 
 
 FEATURES := USB_SERIAL_REQUEST FM SUBTONE DMR DMR_PRIVACY DMR_AES DMR_TALKER_ALIAS DMR_GPS DMR_SMS DMR_TMS DMR_ARS DMR_LRRP DMR_SIGNALING DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_TRUNK_TX DMR_TRUNK_SUPL DMR_TRUNK_GW VOICE_CAPTURE DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_WEBCTL NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP TFTP_IDDB IDDB_COMPACT DMR_CONTROL_STATION SNMP SFR SFR_DUALPATH_RX SFR_CWID TASK_STACKS \
 	USB HOSTLINK USB_NETWORK NET_PPP HOTSPOT HOTSPOT_SPLIT DEBUGLINK DEBUGLINK_DMRIP CPS_OPENFW CPS_FAST VFO VFO_FM VFO_DMR DIAG BACKLIGHT_TEST FONT_XL FONT_AA FONT_BIG LANG_ES LANG_IT LANG_FR LANG_ZH CJK_GLYPHS LANG_DEFAULT_ES LANG_DEFAULT_IT LANG_DEFAULT_FR LANG_DEFAULT_ZH UI_COLOR NIGHT2 HOME_PANEL UI_SETTINGS SCAN DUAL_WATCH BEEP SIG_TONES FM_TX_TONES DTMF \
-	RX_EXT VOX REF_TRIM BATTERY_SAVE VIBRATE GPS AUDIO_PROBE STUB_ENTRY NAND_STORAGE CRASH_LOG CRASH_SCREEN CRASH_REPORT WATCHDOG SUPPORT_INFO FAULT_TRACE AM_RX BCAST_FM APRS APRS_AFSK APRS_DMR APRS_RX APRS_IGATE GPS_SKY SATELLITE_TLE NAVIGATE NAV_BASEMAP NAV_NZ NAV_TOPO NAV_FORGET HOME_INFO KEY_ASSIGN CHANNEL_LIST CHANNEL_EDIT ZONE_LIST ZONE_EDIT CONTACT_EDIT VOLUME_BAR P25 P25_TRUNK NXDN NXDN_SCRAMBLER DSTAR AIR_RAW MBE2400 BALLISTICS BALLISTICS_SIM BALLISTICS_SHOTGUN BALL_PROFILES WEATHER SSTV PACKET HOST_VOICE HOST_DGRAM
+	RX_EXT VOX REF_TRIM BATTERY_SAVE VIBRATE GPS AUDIO_PROBE STUB_ENTRY NAND_STORAGE CRASH_LOG CRASH_SCREEN CRASH_REPORT WATCHDOG SUPPORT_INFO FAULT_TRACE AM_RX BCAST_FM APRS APRS_AFSK APRS_DMR APRS_RX APRS_IGATE GPS_SKY SATELLITE_TLE NAVIGATE NAV_BASEMAP NAV_NZ NAV_TOPO NAV_FORGET HOME_INFO KEY_ASSIGN CHANNEL_LIST CHANNEL_EDIT ZONE_LIST ZONE_EDIT CONTACT_EDIT VOLUME_BAR P25 P25_TRUNK NXDN NXDN_SCRAMBLER DSTAR AIR_RAW MBE2400 BALLISTICS BALLISTICS_SIM BALLISTICS_SHOTGUN BALL_PROFILES WEATHER SSTV PACKET HOST_VOICE HOST_DGRAM KERCHUNK_LINK
 
 # The panel's width in pixels: the display class the board's board.toml names (hardware.gallery = "160x128", the width
 # first). Empty when it names none, which counts as a narrow panel
@@ -484,6 +491,7 @@ $(foreach f,APRS_RX UI_COLOR,$(if $(and $(call feature_on,SSTV),$(if $(call feat
 $(foreach f,APRS_RX DEBUGLINK,$(if $(and $(call feature_on,PACKET),$(if $(call feature_on,$(f)),,x)),$(error CONFIG_PACKET=y needs CONFIG_$(f)=y)))
 $(foreach f,APRS_AFSK DEBUGLINK,$(if $(and $(call feature_on,HOST_VOICE),$(if $(call feature_on,$(f)),,x)),$(error CONFIG_HOST_VOICE=y needs CONFIG_$(f)=y)))
 $(foreach f,DMR APRS_AFSK DEBUGLINK,$(if $(and $(call feature_on,HOST_DGRAM),$(if $(call feature_on,$(f)),,x)),$(error CONFIG_HOST_DGRAM=y needs CONFIG_$(f)=y)))
+$(if $(and $(call feature_on,KERCHUNK_LINK),$(if $(call feature_on,APRS_RX),,x)),$(error CONFIG_KERCHUNK_LINK=y needs CONFIG_APRS_RX=y))
 $(if $(and $(call feature_on,BALLISTICS_SIM),$(if $(call feature_on,BALLISTICS_SHOTGUN),,x)),$(error CONFIG_BALLISTICS_SIM=y needs CONFIG_BALLISTICS_SHOTGUN=y))
 $(if $(and $(call feature_on,WEATHER),$(if $(and $(call feature_on,APRS),$(call feature_on,HOSTLINK)),,x)),$(error CONFIG_WEATHER=y needs CONFIG_APRS=y and CONFIG_HOSTLINK=y))
 $(foreach f,SFR_DUALPATH_RX SFR_CWID,$(if $(and $(call feature_on,$(f)),$(if $(call feature_on,SFR),,x)),$(error CONFIG_$(f)=y needs CONFIG_SFR=y)))

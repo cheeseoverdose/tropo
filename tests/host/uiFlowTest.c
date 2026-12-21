@@ -174,8 +174,12 @@ typedef struct {
 #define CORI_TO_LAT_N	2
 #endif
 #define DOWN11		DOWN4 DOWN4 "down down down "
-// Tools > APRS's Weather row (CONFIG_WEATHER) sits above SSID: one more Up from the top to the rows over it
-#if CONFIG_WEATHER
+// Tools > APRS's Weather row (CONFIG_WEATHER) and Kerchunk link row (CONFIG_KERCHUNK_LINK) sit above SSID: one more
+// Up each from the top to the rows over them
+#if CONFIG_WEATHER && CONFIG_KERCHUNK_LINK
+#define APRS_WX_UP	"up up "
+#define APRS_WX_N	2
+#elif CONFIG_WEATHER || CONFIG_KERCHUNK_LINK
 #define APRS_WX_UP	"up "
 #define APRS_WX_N	1
 #else
@@ -1853,17 +1857,36 @@ static const flow_t flows[] = {
 	{ "G GPS grid page", "ok 6 2", "4", "shows=FN42li", 1, false },
 	{ "G GPS pages wrap", "ok 6 2", "up down", "shows=Status", 2, false },
 	{ "A KISS on USB", "ok 6 8", "up up up up " APRS_WX_UP "ok", "aprs_kiss=1", 5 + APRS_WX_N, false },
+#if CONFIG_KERCHUNK_LINK
+	// The Kerchunk link (docs/spec/kerchunk-link.md 4): over SSID; on, the Frequency row is the link's channel, typed
+	{ "A Kerchunk link on", "ok 6 8", "up up ok", "aprs_link=1 shows=Kerchunk_link", 3, false },
+	{ "A Kerchunk link: Frequency is its channel", "ok 6 8 up up ok back 8", "", "shows=432.650 hides=N_America", 0,
+	  false },
+	{ "A Kerchunk link: its channel typed", "ok 6 8 up up ok 3", "4 3 3 5 0 0 ok",
+	  "aprs_link_hz=433500000 aprs_region=0 shows=433.500", 7, false },
+	{ "A Kerchunk link off: the region again", "ok 6 8 up up ok ok back 8", "", "aprs_link=0 shows=N_America", 0,
+	  false },
+#endif
 	// SSID: the last row (set once); OK steps up and wraps, a long OK steps back
 	{ "A SSID shows the default", "ok 6 8", "up", "focus=SSID shows=7 aprs_ssid=7", 1, false },
 	{ "A SSID: the next one", "ok 6 8 up", "ok ok", "aprs_ssid=9 shows=9", 2, false },
 	{ "A SSID: long OK steps back", "ok 6 8 up", "long:ok", "aprs_ssid=6", 1, false },
 	{ "A SSID wraps 15 to 0", "ok 6 8 up ok ok ok ok ok ok ok ok", "ok", "aprs_ssid=0", 1, false },
 #if CONFIG_WEATHER
-	// Weather in our beacons: in the comment, then off, then a weather station's reports too, then back
-	{ "A weather in the beacon by default", "ok 6 8", "up up", "focus=Send_weather shows=In_beacon aprs_wx=0", 2, false },
-	{ "A weather station next", "ok 6 8 up up", "ok", "aprs_wx=2 shows=WX_station", 1, false },
-	{ "A weather off after it", "ok 6 8 up up", "ok ok", "aprs_wx=1 shows=Off", 2, false },
-	{ "A weather wraps to the beacon", "ok 6 8 up up ok ok", "ok", "aprs_wx=0 shows=In_beacon", 1, false },
+	// Weather in our beacons: in the comment, then off, then a weather station's reports too, then back. Above SSID,
+	// and above the Kerchunk link's row when it has one
+#if CONFIG_KERCHUNK_LINK
+#define TO_WX		"up up up"
+#define TO_WX_N		3
+#else
+#define TO_WX		"up up"
+#define TO_WX_N		2
+#endif
+	{ "A weather in the beacon by default", "ok 6 8", TO_WX, "focus=Send_weather shows=In_beacon aprs_wx=0", TO_WX_N,
+	  false },
+	{ "A weather station next", "ok 6 8 " TO_WX, "ok", "aprs_wx=2 shows=WX_station", 1, false },
+	{ "A weather off after it", "ok 6 8 " TO_WX, "ok ok", "aprs_wx=1 shows=Off", 2, false },
+	{ "A weather wraps to the beacon", "ok 6 8 " TO_WX " ok ok", "ok", "aprs_wx=0 shows=In_beacon", 1, false },
 #endif
 	{ "A stations heard", "", "ok 6 8 up up up " APRS_WX_UP "ok", "screen=aprs-heard count=2", 7 + APRS_WX_N, false },
 	{ "A station message survives a newer packet", "ok 6 8 up up up " APRS_WX_UP "ok ok aprs:reorder", "ok",

@@ -505,6 +505,20 @@ APRSRT  := aprsRadioTest.c $(CORE)/radio/radio_sm.c $(CORE)/codeplug/codeplug_ke
 aprsRadioTest: $(APRSRT) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/aprs/*.h)
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. $(FMONLY) -o $@ $(APRSRT) -lm
 
+# APRS on the Kerchunk link (CONFIG_KERCHUNK_LINK, docs/spec/kerchunk-link.md): its Reed-Solomon, header and blocks,
+# and APRS frames both ways through models of an FSK chip radio and an FM radio's audio path
+TESTS   += klinkTest
+KLINKLIB := $(CORE)/klink/klink.c $(CORE)/klink/tl_frame.c $(CORE)/klink/tl_rs.c $(CORE)/klink/tl_smodem.c
+klinkTest: klinkTest.c $(KLINKLIB) $(wildcard $(CORE)/klink/*.h)
+	$(CC) $(CFLAGS) -Istubs/heap_rtos -DCONFIG_KERCHUNK_LINK=1 -o $@ klinkTest.c $(KLINKLIB) -lm
+
+# The same through the radio core (aprsRadioTest.c's Kerchunk link part): the setting, APRS's frames as the link's
+# bursts on the PCM path, its receive path's modem on the link's channel, the heap given back
+TESTS   += aprsRadioTestKlink
+aprsRadioTestKlink: $(APRSRT) $(KLINKLIB) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/aprs/*.h) \
+		    $(wildcard $(CORE)/klink/*.h)
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. -Istubs/heap_rtos $(FMONLY) -DCONFIG_KERCHUNK_LINK=1 -o $@ $(APRSRT) $(KLINKLIB) -lm
+
 # The same with SSTV receive (CONFIG_SSTV, docs/spec/sstv.md 4): its screen taking the receive path, from APRS too
 TESTS   += aprsRadioTestSstv
 SSTVLIB := $(CORE)/sstv/sstv.c $(CORE)/sstv/sstv_rx.c $(CORE)/sstv/sstv_tx.c $(CORE)/ui/fonts.c $(CORE)/debuglink/debuglink_sstv.c
@@ -585,12 +599,14 @@ boardBandTest: boardBandTest.c $(ROOT)/hal/board.h
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ boardBandTest.c
 
 run: run-core
-run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25T radioCoreTestNxdn radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioCoreTestDgram radioCoreTestDgramLean radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest aprsRadioTestSstv aprsRadioTestVoice aprsRadioTestPkt quadratureTest serialmicTest miclevelTest resampleTest \
+run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25T radioCoreTestNxdn radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioCoreTestDgram radioCoreTestDgramLean radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest aprsRadioTestSstv aprsRadioTestVoice aprsRadioTestPkt aprsRadioTestKlink klinkTest quadratureTest serialmicTest miclevelTest resampleTest \
           rx2LinkTest keyassignTest volumePotTest powerSwitchTest powerKeyTest boardBandTest batteryTest
 	./aprsRadioTest
 	./aprsRadioTestSstv
 	./aprsRadioTestVoice
 	./aprsRadioTestPkt
+	./aprsRadioTestKlink
+	./klinkTest
 	./radioCoreTest
 	./radioCoreTestNoVfoDmr
 	./radioCoreTestNoAm
@@ -840,6 +856,8 @@ OUTDOOR := -DCONFIG_NAV_NZ=1 -DCONFIG_NAV_TOPO=1 -DCONFIG_HOME_INFO=1
 # (it needs a color display). Packet mode (CONFIG_PACKET: the status strip's PKT) and data mode (CONFIG_HOST_DGRAM: its
 # DATA) the same way
 OUTDOOR += -DCONFIG_SSTV=1 -DCONFIG_PACKET=1 -DCONFIG_HOST_DGRAM=1
+# The APRS page's Kerchunk link row (CONFIG_KERCHUNK_LINK): the DM-32UV's set too
+OUTDOOR += -DCONFIG_KERCHUNK_LINK=1
 UIDEPS  := $(UIAPP) $(ABOUT_H) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/navigate/*.h $(CORE)/ballistics/*.h $(CORE)/sstv/*.h \
 	$(CORE)/ui/fonts/*.inc sim/ui_sim.h)
 TESTS   += uiFlowTest uiFlowTestNoColor uiFlowTestCalc uiSim

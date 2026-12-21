@@ -266,7 +266,12 @@ typedef struct {
 	// Where the radio's weather comes from, SETTINGS_WX_* (weather.md 2; appended: 0, an older record, takes the
 	// instrument on the host port and any APRS station's)
 	uint8_t wx_src;
-	uint8_t reserved12[3];
+	// APRS on the Kerchunk link instead of AFSK (aprs.md 11, kerchunk-link.md; was reserved12[0]: an older record
+	// reads 0, AFSK), then two reserved bytes
+	uint8_t aprs_link;
+	uint8_t reserved12[2];
+	// ... its channel (appended: an older record reads 0, APRS_LINK_HZ_DEFAULT)
+	uint32_t aprs_link_hz;
 } settings_t;
 
 // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size

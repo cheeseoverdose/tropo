@@ -19,6 +19,9 @@
 #if CONFIG_WEATHER
 #include "weather/weather.h"
 #endif
+#if CONFIG_KERCHUNK_LINK
+#include "klink/klink.h"
+#endif
 
 #define TAIL_FLAGS	3
 #define MIN_FLAGS	8
@@ -62,9 +65,14 @@ const char *aprs_path_text(uint8_t path)
 	return path < APRS_PATH_COUNT ? path_texts[path] : "";
 }
 
-uint32_t aprs_cfg_freq(const aprs_cfg_t *c)
+uint32_t aprs_cfg_afsk_freq(const aprs_cfg_t *c)
 {
 	return c->region == APRS_REGION_CUSTOM ? c->freq_hz : aprs_region_hz(c->region);
+}
+
+uint32_t aprs_cfg_freq(const aprs_cfg_t *c)
+{
+	return CONFIG_KERCHUNK_LINK && c->link ? c->link_hz : aprs_cfg_afsk_freq(c);
 }
 
 bool aprs_amateur_hz(uint32_t hz)
@@ -259,14 +267,14 @@ bool aprs_to_codeplug(void)
 		LOCK();
 		uint8_t path = aprs_s.cfg.path < APRS_PATH_COUNT ? aprs_s.cfg.path : APRS_PATH_WIDE1_WIDE2;
 		uint8_t ssid = aprs_s.cfg.ssid <= 15 ? aprs_s.cfg.ssid : APRS_SSID_DEFAULT;
-		uint32_t hz = aprs_cfg_freq(&aprs_s.cfg);
+		uint32_t hz = aprs_cfg_afsk_freq(&aprs_s.cfg);	// the record's: the Kerchunk link's channel isn't APRS's
 		UNLOCK();
 		if (!write_codeplug(path, ssid, hz)) {
 			ok = false;
 			break;
 		}
 		LOCK();
-		bool same = aprs_s.cfg.path == path && aprs_s.cfg.ssid == ssid && aprs_cfg_freq(&aprs_s.cfg) == hz;
+		bool same = aprs_s.cfg.path == path && aprs_s.cfg.ssid == ssid && aprs_cfg_afsk_freq(&aprs_s.cfg) == hz;
 		UNLOCK();
 		if (same) {
 			break;
@@ -362,7 +370,18 @@ static uint8_t rf_block(void)
 	if (board.afsk == NULL || board.afsk->tx_start == NULL) {
 		return APRS_NO_AFSK;
 	}
+#if CONFIG_KERCHUNK_LINK
+	if (aprs_s.cfg.link && board.afsk->tx_pcm_start == NULL) {
+		return APRS_NO_AFSK;	// the link's burst goes as PCM on the tones' path
+	}
+#endif
 	return APRS_OK;
+}
+
+// The digipeater path our frames carry: none on the Kerchunk link, which has no digipeaters (fewer bytes on the air)
+static const char *rf_path(void)
+{
+	return CONFIG_KERCHUNK_LINK && aprs_s.cfg.link ? "" : aprs_path_text(aprs_s.cfg.path);
 }
 
 
@@ -772,7 +791,7 @@ bool aprs_ax25_beacon(const position_fix_t *f, bool rf)
 	}
 	note_info(n);
 	bool queued = rf && aprs_s.block == APRS_OK &&
-		      queue_frame(K_BEACON, aprs_path_text(aprs_s.cfg.path), aprs_s.info, n);
+		      queue_frame(K_BEACON, rf_path(), aprs_s.info, n);
 	any = queued;
 	if (aprs_s.cfg.to_is && aprs_s.cfg.kiss && aprs_s.me_ok) {
 		own_to_is(aprs_s.info, n);
@@ -781,7 +800,7 @@ bool aprs_ax25_beacon(const position_fix_t *f, bool rf)
 #if CONFIG_WEATHER
 	// The weather report beside the beacon, in the same transmission (the queue holds two frames)
 	if (wx && (wx_own ? queued : ((n = build_wx(f, &w)) != 0 &&
-				      queue_frame_ssid(K_BEACON, APRS_WX_SSID, aprs_path_text(aprs_s.cfg.path),
+				      queue_frame_ssid(K_BEACON, APRS_WX_SSID, rf_path(),
 						       aprs_s.info, n)))) {
 		aprs_s.wx_ms = aprs_s.now != 0 ? aprs_s.now : 1;
 		aprs_s.v.wx_sent++;
@@ -928,7 +947,7 @@ void aprs_ax25_service(void)
 		return;
 	}
 	size_t n = aprs_build_message(aprs_s.out.to, aprs_s.out.text, aprs_s.out.msgno, aprs_s.info, sizeof(aprs_s.info));
-	if (n != 0 && queue_frame(K_MSG, aprs_path_text(aprs_s.cfg.path), aprs_s.info, n)) {
+	if (n != 0 && queue_frame(K_MSG, rf_path(), aprs_s.info, n)) {
 		own_to_is(aprs_s.info, n);
 		aprs_s.out.tries++;
 		aprs_s.out.next_ms = aprs_s.now + (MSG_RETRY_MS << (aprs_s.out.tries - 1u));
@@ -1191,7 +1210,7 @@ static void message_in(const ax25_frame_t *f, const aprs_parsed_t *p)
 	if (p->msgno[0] != '\0' && aprs_s.block == APRS_OK) {
 		size_t n = aprs_build_ack(from, p->msgno, false, aprs_s.info, sizeof(aprs_s.info));
 		if (n != 0) {
-			queue_frame(K_ACK, aprs_path_text(aprs_s.cfg.path), aprs_s.info, n);
+			queue_frame(K_ACK, rf_path(), aprs_s.info, n);
 		}
 	}
 }
@@ -1280,6 +1299,14 @@ static void demod_frame(const uint8_t *frame, size_t n, void *ctx)
 	aprs_rx_frame(frame, n, aprs_s.now);
 }
 
+#if CONFIG_KERCHUNK_LINK
+static void link_frame(const uint8_t *frame, size_t n, void *ctx)
+{
+	(void)ctx;
+	aprs_rx_frame(frame, n, aprs_s.now);
+}
+#endif
+
 void aprs_rx_audio(const int16_t *s, size_t n, uint32_t now_ms)
 {
 	aprs_s.now = now_ms;
@@ -1289,6 +1316,12 @@ void aprs_rx_audio(const int16_t *s, size_t n, uint32_t now_ms)
 			aprs_s.rx_peak = m;
 		}
 	}
+#if CONFIG_KERCHUNK_LINK
+	if (aprs_s.rx_link) {
+		klink_rx_audio(s, n);
+		return;
+	}
+#endif
 	afsk_demod(&aprs_s.demod, s, n);
 }
 
@@ -1324,6 +1357,9 @@ void aprs_rx_release(void)
 	} else {
 		audio_mux_aprs_rx(false);
 	}
+#if CONFIG_KERCHUNK_LINK
+	klink_rx_stop();	// its memory back to the heap
+#endif
 	aprs_s.rx_running = false;
 }
 
@@ -1346,11 +1382,29 @@ void aprs_ax25_rx_service(const aprs_radio_t *r, uint32_t now_ms)
 	// Packet mode listens on the FM channel the radio is on, whatever its frequency (docs/spec/packet.md)
 	bool want = r->fm_rx && r->rx_hz != 0 && (on_aprs || aprs_pkt_active()) && (own || rx_by_stream());
 	aprs_s.rx_aprs = on_aprs;
+	uint32_t rate = own ? h->rx_rate_hz : 8000u;
+#if CONFIG_KERCHUNK_LINK
+	// The Kerchunk link's modem on its channel, unless packet mode wants AFSK's on the channel the radio is on
+	bool link = on_aprs && aprs_s.cfg.link && !aprs_pkt_active();
+	if (aprs_s.rx_running && aprs_s.rx_link != link) {
+		aprs_rx_release();	// the other modem: started below
+	}
+#endif
 	// The wait only after a refusal: an old rx_retry_ms compared 24.8 days later would read as in the future
 	if (want && !aprs_s.rx_running && (!aprs_s.rx_retry_wait || (int32_t)(now_ms - aprs_s.rx_retry_ms) >= 0)) {
 		aprs_s.rx_peak = 0;
-		// A rate over AFSK_RATE_MAX fails the init: counted and retried later, as a refused start
-		bool ok = afsk_demod_init(&aprs_s.demod, own ? h->rx_rate_hz : 8000u, demod_frame, NULL);
+		bool ok;
+#if CONFIG_KERCHUNK_LINK
+		aprs_s.rx_link = link;
+		if (link) {
+			// Its modem runs at 8 kHz only; its memory from the heap, as long as it listens
+			ok = rate == KLINK_RATE && klink_rx_start(link_frame, NULL);
+		} else
+#endif
+		{
+			// A rate over AFSK_RATE_MAX fails the init: counted and retried later, as a refused start
+			ok = afsk_demod_init(&aprs_s.demod, rate, demod_frame, NULL);
+		}
 		if (ok && own) {
 			ok = h->rx_start();
 		} else if (ok) {
@@ -1359,6 +1413,9 @@ void aprs_ax25_rx_service(const aprs_radio_t *r, uint32_t now_ms)
 		aprs_s.rx_running = ok;
 		aprs_s.rx_retry_wait = !ok;
 		if (!ok) {
+#if CONFIG_KERCHUNK_LINK
+			klink_rx_stop();
+#endif
 			aprs_s.rx_start_fails++;
 			aprs_s.rx_retry_ms = now_ms + RX_RETRY_MS;
 		}
@@ -1449,6 +1506,46 @@ bool aprs_rf_pending(void)
 	return p;
 }
 
+#if CONFIG_KERCHUNK_LINK
+// The queue's first frame as a Kerchunk link burst (lock held): one frame a transmission, its PCM made as the tones'
+// path asks (klink.h). A frame the link can't carry is dropped, as one too long for the tones; with no memory just now
+// it waits a second
+static bool link_take(aprs_rf_job_t *job, uint32_t now_ms)
+{
+	uint16_t len = q_len(0);
+	const uint8_t *frame = &aprs_s.q[QUEUE_HDR];
+	ax25_frame_t f;
+	char src[AX25_CALL_LEN + 4];
+	klink_tx_result_t r = KLINK_TX_REFUSED;
+	if (ax25_decode(frame, len, &f)) {
+		ax25_addr_format(&f.src, false, src);	// the frame's own source: a weather report's SSID too
+		r = klink_tx_begin(src, frame, len, (uint16_t)(aprs_s.cfg.txdelay * 10u), now_ms);
+	}
+	if (r != KLINK_TX_OK) {
+		if (r == KLINK_TX_NO_MEMORY) {
+			aprs_s.rf_next_ms = now_ms + 1000u;
+		} else {
+			queue_drop(1);
+			aprs_s.v.rf_failed++;
+			aprs_changed();
+		}
+		return false;
+	}
+	aprs_s.taken = 1;
+	job->hz = aprs_s.cfg.link_hz;
+	job->narrow = false;	// +-4 kHz: a 25 kHz channel
+	job->pkt = false;
+	job->level = klink_level(aprs_s.cfg.level);
+	job->tones = NULL;
+	job->nbits = 0;
+	job->pcm = klink_tx_fill;
+	job->pcm_ctx = NULL;
+	aprs_s.v.rf_active = true;
+	aprs_changed();
+	return true;
+}
+#endif
+
 bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms)
 {
 	LOCK();
@@ -1458,6 +1555,13 @@ bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms)
 		return false;
 	}
 	bool pkt = head_pkt();
+#if CONFIG_KERCHUNK_LINK
+	if (!pkt && aprs_s.cfg.link) {	// packet mode's frames stay AFSK, on their own channel
+		bool ok = link_take(job, now_ms);
+		UNLOCK();
+		return ok;
+	}
+#endif
 	uint16_t flags = hdlc_flags_for_ms((uint16_t)(aprs_s.cfg.txdelay * 10u), AFSK_BAUD, MIN_FLAGS);
 	hdlc_enc_t e;
 	uint8_t n = 0;
@@ -1517,6 +1621,8 @@ bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms)
 	job->level = aprs_s.cfg.level;
 	job->tones = aprs_s.tones;
 	job->nbits = (uint16_t)e.nbits;
+	job->pcm = NULL;
+	job->pcm_ctx = NULL;
 	aprs_s.v.rf_active = true;
 	aprs_changed();
 	UNLOCK();
@@ -1527,6 +1633,9 @@ void aprs_rf_done(aprs_rf_result_t r, uint32_t now_ms)
 {
 	LOCK();
 	aprs_s.now = now_ms;
+#if CONFIG_KERCHUNK_LINK
+	klink_tx_end();		// a link burst's memory (the tones' path has stopped)
+#endif
 	// Packet mode's frames are the computer's: one that didn't go out is dropped, its protocol sends again
 	bool pkt = aprs_s.taken != 0 && head_pkt();
 	if (r == APRS_RF_SENT) {
@@ -1591,7 +1700,7 @@ bool aprs_send_status(const char *text)
 {
 	LOCK();
 	size_t n = aprs_build_status(text, aprs_s.info, sizeof(aprs_s.info));
-	bool ok = n != 0 && aprs_s.block == APRS_OK && queue_frame(K_STATUS, aprs_path_text(aprs_s.cfg.path), aprs_s.info, n);
+	bool ok = n != 0 && aprs_s.block == APRS_OK && queue_frame(K_STATUS, rf_path(), aprs_s.info, n);
 	if (n != 0) {
 		own_to_is(aprs_s.info, n);
 	}

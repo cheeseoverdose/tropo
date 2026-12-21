@@ -100,6 +100,9 @@ typedef struct {
 	uint16_t rx_peak;
 	uint32_t rx_start_fails, rx_retry_ms;	// starts the board refused; the next try (RX_RETRY_MS later)
 	bool rx_retry_wait;			// the last start was refused: wait for rx_retry_ms
+#if CONFIG_KERCHUNK_LINK
+	bool rx_link;		// the receive path runs the Kerchunk link's modem (else AFSK's)
+#endif
 #endif
 #if CONFIG_PACKET
 	// Packet mode (docs/spec/packet.md)

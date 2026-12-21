@@ -62,6 +62,10 @@ CONFIG_BALLISTICS_SHOTGUN ?= n
 # Tramper Nav Basic: the air from a weather instrument on the programming cable's jack (docs/spec/weather.md): a
 # Kestrel DROP through a bridge, for the calculator and the APRS beacons
 CONFIG_WEATHER ?= y
+# Tramper Nav Basic: APRS with Kerchunk Deck radios (LilyGO T-Decks) on their 70 cm channel, on the Kerchunk link's
+# shared level (docs/spec/kerchunk-link.md): Tools > APRS > Kerchunk link. Its modem's 2 KB come from the RTOS heap only
+# while it sends or listens, as SSTV's ring does
+CONFIG_KERCHUNK_LINK ?= y
 # Tramper Nav Basic: SSTV pictures on the FM channel (Tools > SSTV), in gray. Its decoder and queue take about 1 KB
 # from the RTOS heap only while the screen is open, as APRS's receive ring does; the static RAM it adds is a few bytes
 CONFIG_SSTV ?= y

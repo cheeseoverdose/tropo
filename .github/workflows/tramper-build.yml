@@ -4,7 +4,8 @@
 # Tramper Nav Basic's firmware for the Baofeng DM-32UV (board dm32), the only radio this fork builds, on every push
 # and on demand (Actions > Build firmware > Run workflow): tools/ci.sh --board dm32 (default and maximal builds, zero
 # warnings, the stack check, the size report), again with each of CONFIG_NAVIGATE, CONFIG_NAV_BASEMAP, CONFIG_NAV_NZ,
-# CONFIG_NAV_TOPO, CONFIG_HOME_INFO, CONFIG_PACKET and CONFIG_HOST_DGRAM off, once with the range simulator set aside
+# CONFIG_NAV_TOPO, CONFIG_HOME_INFO, CONFIG_PACKET, CONFIG_HOST_DGRAM and CONFIG_KERCHUNK_LINK off, once with the range
+# simulator set aside
 # (CONFIG_BALLISTICS_SIM and CONFIG_BALLISTICS_SHOTGUN, in the basemap's room), and the host tests of navigation, the
 # map's height grids and their loader, the UI, the ballistics solver, packet mode and data mode. The night2 theme, set aside (CONFIG_NIGHT2), builds in the maximal
 # configuration. The other boards in the tree are RadioFoundry's: not built here.
@@ -148,6 +149,10 @@ jobs:
             # Data mode for the Pi on the cable (docs/spec/host-dgram.md)
             if make -s BOARD="$b" print-config | tr ' ' '\n' | grep -qx HOST_DGRAM=y; then
               off "$b" dgramoff CONFIG_HOST_DGRAM=n
+            fi
+            # APRS on the Kerchunk link (docs/spec/kerchunk-link.md)
+            if make -s BOARD="$b" print-config | tr ' ' '\n' | grep -qx KERCHUNK_LINK=y; then
+              off "$b" klinkoff CONFIG_KERCHUNK_LINK=n
             fi
             # The range simulator set aside, so it keeps building: in the basemap's room, which it can't share
             if make -s BOARD="$b" print-config | tr ' ' '\n' | grep -qx BALLISTICS_SIM=n; then

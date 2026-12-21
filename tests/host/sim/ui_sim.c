@@ -506,8 +506,14 @@ static bool afsk_tx_start(const uint8_t *t, uint16_t n, uint16_t baud, uint16_t 
 }
 static bool afsk_tx_busy(void) { return false; }
 static void afsk_tx_stop(void) {}
-// A transmit path (the APRS RF rows are live); the UI doesn't key, so it never sends
-static const hal_afsk_t afsk = { .tx_start = afsk_tx_start, .tx_busy = afsk_tx_busy, .tx_stop = afsk_tx_stop };
+static bool afsk_tx_pcm_start(size_t (*fill)(void *ctx, int16_t *out, size_t n, int16_t amp), void *ctx, uint8_t level)
+{
+	(void)fill; (void)ctx; (void)level;
+	return false;
+}
+// A transmit path, PCM too (the APRS RF rows and the Kerchunk link's are live); the UI doesn't key, so it never sends
+static const hal_afsk_t afsk = { .tx_start = afsk_tx_start, .tx_pcm_start = afsk_tx_pcm_start, .tx_busy = afsk_tx_busy,
+				 .tx_stop = afsk_tx_stop };
 // A vocoder with encode options (Settings > Talk & listen > Mic AGC and Mic noise reduction are live); only options()
 // is called
 static uint32_t v_options(void) { return VOCODER_OPT_NOISE_REDUCTION | VOCODER_OPT_TONE_FRAMES | VOCODER_OPT_AGC; }
@@ -583,6 +589,7 @@ static void aprs_sim_reset(void)
 	aprs_sim.cfg.path = APRS_PATH_WIDE1_WIDE2;
 	aprs_sim.cfg.level = 50;
 	aprs_sim.cfg.wx_host = true;	// the weather sources' defaults: the instrument, any station's (aprs_cfg_default)
+	aprs_sim.cfg.link_hz = APRS_LINK_HZ_DEFAULT;
 }
 bool ui_svc_aprs_view(aprs_view_t *v)
 {
@@ -4291,6 +4298,8 @@ static bool check(const char *kv, char *err, size_t len)
 	else if (strcmp(key, "pos_lon") == 0) snprintf(got, sizeof got, "%d", (int)ui_svc_setting_get(UI_SET_POS_FIXED_LON));
 	else if (strcmp(key, "pos_dmrgps") == 0) snprintf(got, sizeof got, "%d", (int)ui_svc_setting_get(UI_SET_POS_DMR_CALLS));
 	else if (strcmp(key, "aprs_kiss") == 0) snprintf(got, sizeof got, "%u", aprs_sim.cfg.kiss);
+	else if (strcmp(key, "aprs_link") == 0) snprintf(got, sizeof got, "%u", aprs_sim.cfg.link);	// the Kerchunk link
+	else if (strcmp(key, "aprs_link_hz") == 0) snprintf(got, sizeof got, "%u", (unsigned)aprs_sim.cfg.link_hz);
 	else if (strcmp(key, "wx_host") == 0) snprintf(got, sizeof got, "%u", aprs_sim.cfg.wx_host);
 	else if (strcmp(key, "wx_heard") == 0) snprintf(got, sizeof got, "%u", aprs_sim.cfg.wx_heard);	// WEATHER_APRS_*
 	else if (strcmp(key, "aprs_on") == 0) snprintf(got, sizeof got, "%u", aprs_sim.cfg.tx_on);	// automatic beacons

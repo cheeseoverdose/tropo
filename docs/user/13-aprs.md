@@ -42,6 +42,7 @@ frequency, your position and its source, and when the next beacon goes out. If t
 | KISS on USB | The radio works as a KISS TNC for APRS programs on the computer |
 | Stations heard | Stations the radio heard (radios that can receive APRS), newest first. A station that sent its position shows how far away and which way it was from yours, when the radio has a position too; the age on that row is then the age of that position. Other rows show when the station was last heard. Objects and items a station sends don't count as its position, and a position more than a day old is dropped. Select one and choose Message to fill its callsign, or Show on map to see where it is |
 | Send weather | With a weather meter on the programming port (firmware built with the weather input): In beacon (the default) puts its reading at the start of your beacons' comment, "22.6C 59% 1017hPa"; WX station also sends weather reports while you stand still; Off sends no weather. See Weather below |
+| Kerchunk link | On: APRS talks to Kerchunk Deck radios (LilyGO T-Decks running Kerchunk Deck) on their 70 cm channel instead of the APRS frequency. See With Kerchunk Decks below. Firmware built with the link only |
 | SSID | The number after your callsign (`N0ABC-9`): 0 to 15, 7 by default. **OK** steps up, holding **OK** steps down; 0 sends the callsign alone. See SSID below. Dimmed on radios that can't send APRS over the air |
 
 A firmware built with only one way to send APRS shows only the rows for it. With APRS over DMR only there is no
@@ -213,6 +214,25 @@ Without a meter, the nearest station within 30 km heard in the last 30 minutes g
 calculator their reading (your own callsign's stations count at any distance). Which stations count (all, only your own
 callsign's, none) is set on the calculator's Weather page ([Ballistics](25-ballistics.md)). Your beacons never pass a
 station's weather on.
+
+## With Kerchunk Decks
+
+Kerchunk Deck is firmware for the LilyGO T-Deck, a pocket radio with a keyboard, maps and its own fast data link. Its
+radios share a 70 cm channel (432.650 MHz unless you change it), and their slowest mode, the shared level, is made
+for radios like this one: it goes through the FM audio path, at 1000 bits a second.
+
+1. On the APRS page, turn **Kerchunk link** on. APRS now works on the link's channel: your beacons, messages and
+   acks go out there, and the **Frequency** row shows the channel. To change it, press OK on that row and type the
+   digits (432650 for 432.650 MHz), then OK. It must match the T-Decks' channel.
+2. Make a channel on the same frequency (FM, 25 kHz) and sit on it, as you would on the APRS frequency: that is where
+   the radio hears the T-Decks.
+3. Messages, positions, Stations heard, the map and weather work as on ordinary APRS. Your packets carry no
+   digipeater path on the link: there are no digipeaters on it.
+
+Each packet goes out as one short burst: a 300 ms lead-in (your TX delay), then the packet at 1000 bits a second,
+about one second for a message. A T-Deck sees that your radio has only the shared level and always answers you on
+it. Turn Kerchunk link off to go back to APRS on its own frequency: your region or custom frequency is as you left
+it.
 
 ## With a computer (KISS and iGate)
 

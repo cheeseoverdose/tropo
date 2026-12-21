@@ -349,6 +349,8 @@ enum {
 	DL_APRS_F_AMBIGUITY,		// position ambiguity 0-4 (APRS101 ch. 8), for APRS packets and DMR reports
 	DL_APRS_F_MUTE,			// the speaker silent on the APRS frequency 0/1
 	DL_APRS_F_WX,			// the weather in our beacons: aprs_wx_t (CONFIG_WEATHER, else unavailable)
+	DL_APRS_F_LINK,			// APRS on the Kerchunk link 0/1 (CONFIG_KERCHUNK_LINK, else unavailable)
+	DL_APRS_F_LINK_HZ,		// ... its channel, Hz (0: the default)
 };
 
 // DL_CMD_SNMP operations (first payload byte; docs/spec/debuglink.md 3.17)

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 The Tramper Nav Basic Authors
 // APRS on the debug link (docs/spec/debuglink.md 3.16, docs/spec/aprs.md 13): the "aprs" view section and the APRS
 // command (send now, status, message, a RAM-only test callsign, configuration fields, NMEA injection). Built without
 // CONFIG_APRS: "aprs.built=0" and the command answers unavailable. The position settings' fields and the NMEA
@@ -14,6 +15,9 @@
 #include "aprs/aprs.h"
 #include "board.h"
 #include "aprs/aprs_beacon.h"
+#if CONFIG_KERCHUNK_LINK
+#include "klink/klink.h"
+#endif
 
 static const char *word(uint8_t v, const char *const *names, uint8_t n)
 {
@@ -39,6 +43,9 @@ static void view_settings(dl_text_t *t)
 		c.mute);
 #if CONFIG_WEATHER
 	dl_text(t, "set.aprs_wx=%u\n", c.wx);
+#endif
+#if CONFIG_KERCHUNK_LINK
+	dl_text(t, "set.aprs_link=%u\nset.aprs_link_hz=%u\n", c.link, (unsigned)c.link_hz);
 #endif
 }
 
@@ -87,6 +94,13 @@ void debuglink_view_aprs(uint8_t part, dl_text_t *t)
 	dl_text(t, "aprs.rx_peak=%u\naprs.rx_bits=%u\naprs.rx_hdlc_frames=%u\naprs.rx_fcs_errors=%u\naprs.rx_aborts=%u\n"
 		"aprs.rx_start_fails=%u\n", rs.peak, (unsigned)rs.bits, (unsigned)rs.frames, (unsigned)rs.fcs_errors,
 		(unsigned)rs.aborts, (unsigned)rs.start_fails);
+#if CONFIG_KERCHUNK_LINK
+	klink_stats_t ks;	// the Kerchunk link's modem (docs/spec/kerchunk-link.md)
+	klink_stats(&ks);
+	dl_text(t, "aprs.link_rx=%u\naprs.link_headers=%u\naprs.link_blocks=%u\naprs.link_bad=%u\naprs.link_frames=%u\n"
+		"aprs.link_sent=%u\n", klink_rx_running() ? 1u : 0u, (unsigned)ks.headers, (unsigned)ks.blocks,
+		(unsigned)ks.bad, (unsigned)ks.frames, (unsigned)ks.sent);
+#endif
 	aprs_msg_t m;	// the newest message received (the inbox is small: its count stops at full)
 	if (aprs_msg_peek(0, &m)) {
 		dl_text_kv_str(t, "aprs.msg_from", m.from);
@@ -171,6 +185,19 @@ static uint8_t set_field(uint8_t field, uint32_t val)
 		}
 		c.txdelay = (uint8_t)val;
 		break;
+	case DL_APRS_F_LINK:
+	case DL_APRS_F_LINK_HZ:
+#if CONFIG_KERCHUNK_LINK
+		// The APRS page's Kerchunk link and its channel (docs/spec/kerchunk-link.md)
+		if (field == DL_APRS_F_LINK) {
+			c.link = val != 0;
+		} else {
+			c.link_hz = val;
+		}
+		break;
+#else
+		return DL_ST_UNAVAILABLE;
+#endif
 	case DL_APRS_F_WX:
 #if CONFIG_WEATHER
 		// The APRS page's Send weather, for a computer to set before Send now (docs/spec/weather.md 4)

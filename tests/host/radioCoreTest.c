@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 The Tramper Nav Basic Authors
 // The radio core's state machine (core/radio/radio_sm.c) against a fake board and a fake codeplug
 #include "input/input.h"
 #include "input/keyassign.h"
@@ -7171,7 +7172,14 @@ static void test_factory_reset(void)
 	CHECK(settings_flush());
 	n_ev = 0;
 	CHECK(ui_svc_factory_reset());
-	sim_flash_cut_after(456);	// the settings records (page 1: 196 + 4 bytes, page 0: 252 + 4, rounded up as the sizes are) go in, the native erase fails
+	// The settings records go in, the native erase fails. A record is its header, its page of settings_t and its CRC,
+	// then the commit word, one write unit a byte (page 1: 200 + 4 bytes, page 0: 252 + 4, as settings_t is now)
+	uint32_t save_units = 0;
+	for (size_t k = 0; k < SETTINGS_PAGES; k++) {
+		size_t n = sizeof(settings_t) - k * SETTINGS_PAGE_BYTES;
+		save_units += STORAGE_SLOT_HDR + (uint32_t)(n < SETTINGS_PAGE_BYTES ? n : SETTINGS_PAGE_BYTES) + 4u + 4u;
+	}
+	sim_flash_cut_after(save_units);
 	storage_job_poll();
 	sim_flash_power_on();
 	CHECK(n_ev == 1 && strstr(tr_en(last_ev.why), "native") != NULL);

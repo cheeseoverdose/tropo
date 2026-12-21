@@ -458,6 +458,11 @@
 #ifndef CONFIG_SSTV
 #define CONFIG_SSTV			0
 #endif
+// APRS on the Kerchunk link (core/klink, docs/spec/kerchunk-link.md): its bursts on the tones' PCM path, its modem on
+// the receive path. Needs APRS_RX
+#ifndef CONFIG_KERCHUNK_LINK
+#define CONFIG_KERCHUNK_LINK		0
+#endif
 // Packet radio for a computer on the cable (docs/spec/packet.md): the radio its modem on the channel, the APRS
 // messages kept sent too. Needs APRS_RX and DEBUGLINK
 #ifndef CONFIG_PACKET
@@ -704,6 +709,9 @@
 #endif
 #if CONFIG_SSTV && !(CONFIG_APRS_RX && CONFIG_UI_COLOR)
 #error "CONFIG_SSTV needs CONFIG_APRS_RX (the FM receive audio path) and CONFIG_UI_COLOR"
+#endif
+#if CONFIG_KERCHUNK_LINK && !CONFIG_APRS_RX
+#error "CONFIG_KERCHUNK_LINK needs CONFIG_APRS_RX (the receive path; the transmit PCM path is APRS's)"
 #endif
 #if CONFIG_PACKET && !CONFIG_APRS_RX
 #error "CONFIG_PACKET needs CONFIG_APRS_RX (the receive path; DEBUGLINK for the computer's link)"

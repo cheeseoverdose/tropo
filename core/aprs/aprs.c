@@ -51,6 +51,7 @@ void aprs_cfg_default(aprs_cfg_t *c)
 	c->dmr_dst = APRS_DMR_DST_DEFAULT;
 	c->rx_on = c->messaging;
 	c->wx_host = true;
+	c->link_hz = APRS_LINK_HZ_DEFAULT;
 }
 
 static void cfg_from_settings(const settings_t *s, aprs_cfg_t *c)
@@ -101,6 +102,8 @@ static void cfg_from_settings(const settings_t *s, aprs_cfg_t *c)
 	c->wx_host = (s->wx_src & SETTINGS_WX_NO_HOST) == 0;
 	uint8_t heard = (uint8_t)((s->wx_src & SETTINGS_WX_HEARD_MASK) >> SETTINGS_WX_HEARD_SHIFT);
 	c->wx_heard = heard <= 2u ? heard : 0;
+	c->link = CONFIG_KERCHUNK_LINK && s->aprs_link == 1u;	// a build without the link keeps AFSK
+	c->link_hz = s->aprs_link_hz != 0 ? s->aprs_link_hz : APRS_LINK_HZ_DEFAULT;
 }
 
 _Static_assert(APRS_WX_COMMENT == SETTINGS_APRS_WX_COMMENT && APRS_WX_OFF == SETTINGS_APRS_WX_OFF &&
@@ -137,6 +140,8 @@ static void cfg_to_settings(const aprs_cfg_t *c, settings_t *s)
 	s->aprs_wx = c->wx;
 	s->wx_src = (uint8_t)((c->wx_host ? 0 : SETTINGS_WX_NO_HOST) |
 			      ((c->wx_heard <= 2u ? c->wx_heard : 0) << SETTINGS_WX_HEARD_SHIFT));
+	s->aprs_link = c->link ? 1u : 0u;
+	s->aprs_link_hz = c->link_hz != APRS_LINK_HZ_DEFAULT ? c->link_hz : 0u;
 	s->aprs_stored = 1;
 }
 
@@ -460,6 +465,10 @@ void aprs_set_cfg(const aprs_cfg_t *c, uint32_t now_ms)
 	}
 	if (v.level > 100) {
 		v.level = APRS_LEVEL_DEFAULT;
+	}
+	v.link = CONFIG_KERCHUNK_LINK && v.link;
+	if (v.link_hz == 0) {
+		v.link_hz = APRS_LINK_HZ_DEFAULT;
 	}
 	settings_t *s = settings_begin();
 	cfg_to_settings(&v, s);

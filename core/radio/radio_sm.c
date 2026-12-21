@@ -6081,7 +6081,7 @@ void radio_sm_shown_view(const radio_sm_t *sm, radio_view_t *v) { (void)sm; (voi
 #define APRS_SLOT_MS		100	// CSMA slot time
 #define APRS_PERSIST		63	// p = (63 + 1) / 256 per clear slot
 #define APRS_KEYUP_MS		25	// carrier up before the tones (the preamble flags follow)
-#define APRS_SEND_MAX_MS	6000u	// longer than any tone buffer (4096 symbols = 3.4 s)
+#define APRS_SEND_MAX_MS	6000u	// longer than any tone buffer (4096 symbols = 3.4 s) or link burst (5.4 s)
 
 static bool aprs_can_start(const radio_sm_t *sm)
 {
@@ -6248,18 +6248,23 @@ static void aprs_rf_service(radio_sm_t *sm, const radio_status_t *st, uint32_t n
 			aprs_rf_end(sm, APRS_RF_NO_KEY, now_ms);
 		}
 		break;
-	case APRS_RF_KEYUP:
+	case APRS_RF_KEYUP: {
 		if (now_ms - sm->aprs_ms < APRS_KEYUP_MS) {
 			return;
 		}
-		if (!board.afsk->tx_start(sm->aprs_job.tones, sm->aprs_job.nbits, AFSK_BAUD, AFSK_MARK_HZ, AFSK_SPACE_HZ,
-					  sm->aprs_job.level)) {
+		// The tones, or PCM the job makes as it goes (a Kerchunk link burst) on the same path
+		const aprs_rf_job_t *j = &sm->aprs_job;
+		bool started = j->pcm != NULL ?
+			board.afsk->tx_pcm_start != NULL && board.afsk->tx_pcm_start(j->pcm, j->pcm_ctx, j->level) :
+			board.afsk->tx_start(j->tones, j->nbits, AFSK_BAUD, AFSK_MARK_HZ, AFSK_SPACE_HZ, j->level);
+		if (!started) {
 			aprs_rf_end(sm, APRS_RF_NO_AFSK, now_ms);
 			return;
 		}
 		sm->aprs_phase = APRS_RF_SEND;
 		sm->aprs_ms = now_ms;
 		break;
+	}
 	case APRS_RF_SEND:
 		if (!board.afsk->tx_busy()) {
 			aprs_rf_end(sm, APRS_RF_SENT, now_ms);

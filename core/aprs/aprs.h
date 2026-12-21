@@ -33,6 +33,9 @@
 #define APRS_LEVEL_DEFAULT	50
 #define APRS_TXDELAY_DEFAULT	30		// 300 ms of flags
 #define APRS_INTERVAL_DEFAULT	600		// s, when automatic beacons are turned on without SmartBeaconing
+// The Kerchunk link's channel when none was set (CONFIG_KERCHUNK_LINK, docs/spec/kerchunk-link.md): a Kerchunk Deck's
+// first one
+#define APRS_LINK_HZ_DEFAULT	432650000u
 #define APRS_STATUS_MAX		40
 #define APRS_STATIONS		12
 #if CONFIG_PACKET
@@ -95,11 +98,15 @@ typedef struct {
 	uint8_t wx;		// aprs_wx_t: the weather in our beacons (CONFIG_WEATHER)
 	bool wx_host;		// the weather service takes the host port instrument's readings (CONFIG_WEATHER)
 	uint8_t wx_heard;	// and which APRS stations' weather: WEATHER_APRS_* (any, our callsign's, none)
+	bool link;		// APRS on the Kerchunk link instead of AFSK (CONFIG_KERCHUNK_LINK, kerchunk-link.md)
+	uint32_t link_hz;	// ... on this channel
 } aprs_cfg_t;	// where our position comes from and its ambiguity: the position service's settings (position.h)
 
 void aprs_cfg_default(aprs_cfg_t *c);
-// The APRS frequency c selects (0 = none)
+// The APRS frequency c selects (0 = none): the Kerchunk link's with the link on
 uint32_t aprs_cfg_freq(const aprs_cfg_t *c);
+// The AFSK APRS frequency, link or not: the region's, or the custom one (what the codeplug's APRS record holds)
+uint32_t aprs_cfg_afsk_freq(const aprs_cfg_t *c);
 // Frequency of a region (0 for APRS_REGION_CUSTOM)
 uint32_t aprs_region_hz(uint8_t region);
 const char *aprs_region_name(uint8_t region);
@@ -219,6 +226,9 @@ typedef struct {
 	uint8_t level;
 	const uint8_t *tones;
 	uint16_t nbits;
+	// PCM instead of the tones (the Kerchunk link's burst): the board's tx_pcm_start fill, NULL for the tones
+	size_t (*pcm)(void *ctx, int16_t *out, size_t n, int16_t amp);
+	void *pcm_ctx;
 } aprs_rf_job_t;
 // The radio core starts it: fills job (tones stay valid until aprs_rf_done). False: nothing after all
 bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms);

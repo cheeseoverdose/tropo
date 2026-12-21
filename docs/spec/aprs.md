@@ -200,6 +200,10 @@ default) sets the deviation around the board's nominal (about 3 kHz peak at 25 k
 gives, the mark / space flatness and the TX delay (section 13). Each board's tone path is on its hardware page (the table in
 section 1).
 
+With the Kerchunk link on (`CONFIG_KERCHUNK_LINK`, [kerchunk-link.md](kerchunk-link.md) 2), the job carries a PCM fill
+instead of tones (`aprs_rf_job_t.pcm`): the radio core starts it with the board's `tx_pcm_start`, on the same path, at
+the link's level and on its channel at 25 kHz. One frame goes in each such transmission.
+
 ### 5.3 Receive
 
 Received FM audio comes from one of two places (`aprs.c`, `rx_service`):
@@ -219,8 +223,12 @@ Received FM audio comes from one of two places (`aprs.c`, `rx_service`):
 Packet mode (`CONFIG_PACKET`, [packet.md](packet.md) 2) runs the same path on any FM channel while a computer on the
 cable asks for it: every frame heard goes to the computer, and only those on the APRS frequency through APRS.
 
+With the Kerchunk link on (`CONFIG_KERCHUNK_LINK`), the APRS frequency is the link's channel and the path runs the
+link's modem there instead of the AFSK decoder ([kerchunk-link.md](kerchunk-link.md) 3), at 8 kHz only; packet mode,
+when on, keeps the AFSK decoder. A change of the setting stops the path, and the next service starts the other modem.
+
 The path runs while the receive setting is on, the radio receives FM on the APRS frequency (`aprs_cfg_freq`: the
-region's, or the custom one) and no APRS transmission is under way. Anywhere else the stream is left alone: a
+region's, or the custom one, or the Kerchunk link's channel with the link on) and no APRS transmission is under way. Anywhere else the stream is left alone: a
 repeater channel's audio isn't APRS, and battery saving would be blocked for nothing. While it runs, battery saving
 (`radio-features.md`) stays off: a sleeping receiver misses packets, and the squelch closes only after 300 ms of
 noise readings over the line (`RADIO_SQL_CLOSE_POLLS_APRS`) instead of 50 ms. A start the board's path refuses (no
@@ -454,7 +462,9 @@ its distance and compass point from ours, `position_now` as DMR GPS Info uses it
 left out first when the row is too narrow, and nothing without a position on either side; that row's age is the
 position's, `pos_ms`, else the last packet's. An object's or item's position is not stored as its sender's; a
 station's position is dropped at 24 h, `STATION_POS_MS`, so its age never wraps), Mute APRS audio (section 5),
-Send weather (`CONFIG_WEATHER`: Off, In beacon, WX station; OK steps to the next and wraps; [weather.md](weather.md) 4).
+Send weather (`CONFIG_WEATHER`: Off, In beacon, WX station; OK steps to the next and wraps; [weather.md](weather.md) 4),
+Kerchunk link (`CONFIG_KERCHUNK_LINK`: On, Off; dimmed without the board's PCM path; with it on the Frequency row is
+the link's channel and OK there opens the frequency entry for it; [kerchunk-link.md](kerchunk-link.md) 4).
 On a radio without `board.afsk`, Power, Path, Send weather and SSID are dimmed, and so is Frequency unless the build
 receives APRS. SSID (the last row, so the rows above keep their digits): 0-15, OK steps up and wraps 15 to 0, a long OK steps
 down.
@@ -510,7 +520,8 @@ to APRS-IS, mute), `aprs_region`, `aprs_ssid`, `aprs_freq_hz`, `aprs_dmr_dst`, `
 `aprs_symbol`, `aprs_path`, `aprs_level`, `aprs_power` (0 = the radio's current level, n = the board's level n - 1),
 `aprs_txdelay`, `aprs_misc` bits 0-3 (via, digipeater), `aprs_wx` (the weather in our beacons: 0 comment, 1 off,
 2 WX station; [weather.md](weather.md) 5), `wx_src` (which weather readings the radio takes: the instrument's, APRS
-stations'; [weather.md](weather.md) 5). The position fields in the same record (`aprs_lat`,
+stations'; [weather.md](weather.md) 5), `aprs_link` and `aprs_link_hz` (APRS on the Kerchunk link and its channel, 0 =
+432.650 MHz; [kerchunk-link.md](kerchunk-link.md) 4). The position fields in the same record (`aprs_lat`,
 `aprs_lon`, `aprs_alt_m`, `aprs_pos_src`, the DMR GPS Info flag, `aprs_misc` bits 4-7) are the position service's
 ([position.md](position.md) 5): APRS never changes them, and its save keeps them. The codeplug's APRS record 1 (EEPROM 0x1588,
 64 bytes each) gives the SSID, path, symbol, comment, frequency and ambiguity when present; its fixed position
@@ -533,7 +544,7 @@ The path, the SSID and the frequency live in both places, and the one changed la
   there later is taken.
 - Radio to codeplug: a change of the path, SSID or frequency on the APRS page posts a storage job
   (`aprs_to_codeplug`) that rewrites what differs in the record (the two path entries, callsign space padded with an
-  SSID byte; the SSID byte at 0x08; the frequency in use, a region's too, at 0x37) and sets `aprs_cp_path` and
+  SSID byte; the SSID byte at 0x08; APRS's frequency, a region's too, at 0x37, never the Kerchunk link's channel) and sets `aprs_cp_path` and
   `aprs_cp_freq` to match. No record is made when there is none: the radio then keeps them in the settings only. A
   change over the debug link stays in the settings. While the job runs, the record and its markers can differ for a
   moment: the codeplug check waits until the job is done, so a newer change on the page isn't taken back.

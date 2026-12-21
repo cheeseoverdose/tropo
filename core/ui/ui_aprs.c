@@ -5,7 +5,8 @@
 // can be sent) and the everyday choices, one row each: send now, automatic beacons, the frequency (region), the RF
 // power (as the channel, or a level of its own), the digipeater path (the hops), our SSID, the interval, SmartBeaconing, the
 // way out (radio / DMR / both), KISS on the host port, the stations heard (receive builds), and Send weather
-// (CONFIG_WEATHER: off, in the beacon's comment, or a weather station's reports too). Where the position
+// (CONFIG_WEATHER: off, in the beacon's comment, or a weather station's reports too), and the Kerchunk link
+// (CONFIG_KERCHUNK_LINK, docs/spec/kerchunk-link.md: with it on, the Frequency row is the link's channel). Where the position
 // comes from is the position service's (Settings > Location, ui_position.c). Stepping the frequency onto Custom
 // opens a frequency entry on that row. The rest (symbol, comment, digital
 // destination, iGate, digipeater) is set with qdmr, the debug link or tools/rfoundry_debug.py (aprs.md 11).
@@ -43,7 +44,7 @@ WEAK bool ui_svc_aprs_range(const aprs_station_t *s, uint32_t *m, uint16_t *deg)
 WEAK bool ui_svc_aprs_packet(void) { return false; }
 
 enum { AP_SEND, AP_AUTO, AP_FREQ, AP_POWER, AP_PATH, AP_SSID, AP_INTERVAL, AP_SMART, AP_VIA, AP_KISS, AP_HEARD, AP_MUTE,
-       AP_WX, AP_COUNT };
+       AP_WX, AP_LINK, AP_COUNT };
 
 // The rows this build shows, in order: the packet rows (SSID too) only with the AX.25 backend (CONFIG_APRS_AFSK),
 // "Send via" only when there is a choice (both backends built)
@@ -65,6 +66,9 @@ static const uint8_t rows[] = {
 #endif
 #if CONFIG_WEATHER && CONFIG_APRS_AFSK
 	AP_WX,		// after Mute, the same way
+#endif
+#if CONFIG_KERCHUNK_LINK
+	AP_LINK,	// after Send weather, the same way
 #endif
 #if CONFIG_APRS_AFSK
 	AP_SSID,	// set once: last
@@ -99,6 +103,12 @@ static const tr_id_t region_names[APRS_REGION_COUNT] = { TRN(APRS_VALUE_REGION_N
 static bool rf_send(void)
 {
 	return board.afsk != NULL && board.afsk->tx_start != NULL;
+}
+
+// The Kerchunk link's bursts go as PCM on the tones' path
+static bool link_send(void)
+{
+	return rf_send() && board.afsk->tx_pcm_start != NULL;
 }
 
 static const char *why_text(uint8_t block)
@@ -186,10 +196,16 @@ static void freq_done(void)
 		if (hz == 0) {
 			return;		// the toast says why; still typing
 		}
-		c.freq_hz = hz;
+		if (c.link) {
+			c.link_hz = hz;	// the Kerchunk link's channel
+		} else {
+			c.freq_hz = hz;
+		}
 	}
 	freq_typing = false;
-	c.region = c.freq_hz != 0 ? APRS_REGION_CUSTOM : 0;
+	if (!c.link) {
+		c.region = c.freq_hz != 0 ? APRS_REGION_CUSTOM : 0;
+	}
 	ui_svc_aprs_set_cfg(&c);
 }
 
@@ -252,7 +268,8 @@ static void aprs_item(uint16_t i, ui_item_t *it)
 		TRN(APRS_LABEL_INTERVAL, "Interval"),
 		TRN(APRS_LABEL_SMARTBEACONING, "SmartBeaconing"), TRN(APRS_LABEL_SEND_VIA, "Send via"),
 		TRN(APRS_LABEL_KISS_ON_USB, "KISS on USB"), TRN(APRS_ROW_STATIONS_HEARD, "Stations heard"),
-		TRN(APRS_LABEL_MUTE, "Mute APRS audio"), TRN(APRS_LABEL_SEND_WEATHER, "Send weather") };
+		TRN(APRS_LABEL_MUTE, "Mute APRS audio"), TRN(APRS_LABEL_SEND_WEATHER, "Send weather"),
+		TRX(APRS_LABEL_KERCHUNK_LINK, "Kerchunk link") };
 	aprs_view_t v;
 	aprs_cfg_t c;
 	bool built = ui_svc_aprs_view(&v);
@@ -290,6 +307,8 @@ static void aprs_item(uint16_t i, ui_item_t *it)
 				sb_chr(&b, freq_digits[k]);
 			}
 			sb_chr(&b, '_');
+		} else if (c.link) {
+			sb_freq(&b, c.link_hz);	// the link's channel
 		} else if (c.region == APRS_REGION_CUSTOM) {
 			sb_freq(&b, c.freq_hz);
 		} else {
@@ -338,6 +357,13 @@ static void aprs_item(uint16_t i, ui_item_t *it)
 			sb_u32(&b, v.stations, 1);
 		}
 		break;
+	case AP_LINK:
+		if (!link_send()) {
+			it->flags |= UI_ITEM_DIM;
+		} else {
+			sb_str(&b, c.link ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
+		}
+		break;
 	default: break;
 	}
 }
@@ -369,8 +395,8 @@ static void aprs_select(uint16_t i, bool hold)
 		if (board.afsk == NULL && !CONFIG_APRS_RX) {
 			return;
 		}
-		if (c.region + 1u == APRS_REGION_CUSTOM) {
-			freq_start();	// the region stays until OK sets the custom frequency
+		if (c.link || c.region + 1u == APRS_REGION_CUSTOM) {
+			freq_start();	// the region (or the link's channel) stays until OK sets the typed one
 			ui_dirty();
 			return;
 		}
@@ -413,6 +439,12 @@ static void aprs_select(uint16_t i, bool hold)
 			ui_push(SCR_APRS_HEARD, 0);
 		}
 		return;
+	case AP_LINK:
+		if (!link_send()) {
+			return;
+		}
+		c.link = !c.link;	// APRS on the link's channel, or back to AFSK on APRS's
+		break;
 	default: return;
 	}
 	ui_svc_aprs_set_cfg(&c);

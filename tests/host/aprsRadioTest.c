@@ -49,6 +49,7 @@ static struct {
 	int tx_off_calls;
 	bool keyed;
 	uint16_t tone_hz;	// the TX tone in force (0 = the microphone)
+	radio_bw_t tx_bw;	// the bandwidth the last key-up used
 	subtone_t tx_sub;	// the subtone the last key-up sent
 	uint8_t noise_on_aprs;	// noise reading on 144.390 (low = a carrier)
 	uint8_t noise_on_ch;	// ... and on CH_HZ (0: none there, 120)
@@ -93,10 +94,10 @@ static bool r_rx(uint32_t hz, radio_bw_t bw, const subtone_t *t)
 }
 static bool r_tx(uint32_t hz, radio_bw_t bw, uint8_t p, const subtone_t *t)
 {
-	(void)bw;
 	if (hw.tx_fail) {
 		return false;
 	}
+	hw.tx_bw = bw;
 	hw.tx_sub = *t;
 	hw.tx_calls++;
 	hw.tx_hz = hz;
@@ -4614,6 +4615,317 @@ static void test_pkt_dl(void)
 #endif
 
 
+#if CONFIG_KERCHUNK_LINK
+// APRS on the Kerchunk link (docs/spec/kerchunk-link.md): the setting, APRS's frames as the link's bursts through the
+// board's PCM path on the link's channel, received on it by the link's modem, the modem's memory from the heap given
+// back. What goes out is decoded as a radio with an FSK chip would; what comes in is such a radio's burst
+#include <stdlib.h>
+#include "klink/klink.h"
+#include "klink/tl_frame.h"
+#include "klink/tl_smodem.h"
+#define LINK_HZ		APRS_LINK_HZ_DEFAULT
+#if !CONFIG_SSTV
+static int heap_allocs, heap_frees;
+void *pvPortMalloc(size_t n)
+{
+	heap_allocs++;
+	return malloc(n);
+}
+void vPortFree(void *p)
+{
+	heap_frees++;
+	free(p);
+}
+#endif
+
+// The board's PCM path, pulled as its interrupt would: 8 samples a ms, at the board's PCM for the level (9 a step)
+static struct {
+	size_t (*fill)(void *ctx, int16_t *out, size_t n, int16_t amp);
+	void *ctx;
+	uint8_t level;
+	int starts, stops;
+	bool busy;
+	uint32_t at;
+	int16_t cap[120000];
+	size_t n;
+} ktx;
+static bool k_tx_pcm_start(size_t (*fill)(void *ctx, int16_t *out, size_t n, int16_t amp), void *ctx, uint8_t level)
+{
+	if (!hw.keyed || ktx.busy) {
+		return false;
+	}
+	ktx.fill = fill;
+	ktx.ctx = ctx;
+	ktx.level = level;
+	ktx.starts++;
+	ktx.busy = true;
+	ktx.at = now;
+	ktx.n = 0;
+	return true;
+}
+static bool k_tx_busy(void)
+{
+	while (ktx.busy && ktx.at != now) {
+		int16_t buf[8];
+		size_t k = ktx.fill(ktx.ctx, buf, 8, (int16_t)(ktx.level * 9));
+		for (size_t i = 0; i < k && ktx.n < sizeof ktx.cap / sizeof ktx.cap[0]; i++) {
+			ktx.cap[ktx.n++] = buf[i];
+		}
+		if (k < 8) {
+			ktx.busy = false;
+		}
+		ktx.at++;
+	}
+	return ktx.busy;
+}
+static void k_tx_stop(void)
+{
+	ktx.stops++;
+	ktx.busy = false;
+}
+
+// What went out, heard back: the bursts' headers and their frames as TNC2 lines
+static struct {
+	int headers;
+	tl_hdr_t h;
+	uint8_t frame[KLINK_FRAME_MAX];
+	uint32_t have;
+	char lines[4][AX25_TNC2_MAX];
+	int nlines;
+} kh;
+static int k_event(void *ctx, const tl_smod_ev_t *ev, uint8_t *blen)
+{
+	(void)ctx;
+	uint8_t b[255];
+	memcpy(b, ev->buf, ev->len);
+	if (ev->kind == TL_SMOD_EV_HEADER) {
+		if (!tl_hdr_decode(b, ev->bad, &kh.h)) {
+			return -1;
+		}
+		kh.headers++;
+		kh.have = 0;
+		*blen = kh.h.blen;
+		return kh.h.nblk;
+	}
+	tl_blk_t k;
+	if (!tl_blk_decode(b, TL_L_SHARED, kh.h.blen, ev->bad, &k) || k.offset + k.dlen > sizeof kh.frame) {
+		return -1;
+	}
+	memcpy(kh.frame + k.offset, k.data, k.dlen);
+	kh.have += k.dlen;
+	ax25_frame_t f;
+	if (kh.have == k.total && kh.nlines < 4 && ax25_decode(kh.frame, k.total, &f)) {
+		ax25_to_tnc2(&f, kh.lines[kh.nlines++], AX25_TNC2_MAX);
+	}
+	return 0;
+}
+static void k_hear_sent(void)
+{
+	static tl_smod_rx_t rx;
+	memset(&kh, 0, sizeof kh);
+	tl_smod_rx_init(&rx);
+	tl_smod_rx_push(&rx, ktx.cap, ktx.n, k_event, NULL);
+}
+
+static bool wait_pcm(int n, uint32_t max_ms)
+{
+	for (uint32_t t = 0; t < max_ms && ktx.starts < n; t += RADIO_POLL_MS) {
+		run(RADIO_POLL_MS);
+	}
+	return ktx.starts >= n;
+}
+
+static void link_on(uint32_t hz)
+{
+	aprs_cfg_t c;
+	aprs_get_cfg(&c);
+	c.link = true;
+	c.link_hz = hz;
+	aprs_set_cfg(&c, now);
+}
+
+static void test_klink_cfg(void)
+{
+	reset();
+	aprs_cfg_t c;
+	aprs_get_cfg(&c);
+	CHECK(!c.link && c.link_hz == LINK_HZ && aprs_cfg_freq(&c) == APRS_HZ);
+	link_on(433500000u);
+	aprs_get_cfg(&c);
+	CHECK(c.link && aprs_cfg_freq(&c) == 433500000u && aprs_cfg_afsk_freq(&c) == APRS_HZ);
+	settings_t st;
+	settings_read(&st);
+	CHECK(st.aprs_link == 1 && st.aprs_link_hz == 433500000u);
+	reload_settings();
+	aprs_get_cfg(&c);
+	CHECK(c.link && c.link_hz == 433500000u);
+	run(RADIO_POLL_MS);	// the view's half is the next service's
+	aprs_view_t v;
+	aprs_get_view(&v);
+	CHECK(v.freq_hz == 433500000u);
+	link_on(LINK_HZ);	// the default channel is stored as 0, as a record from before reads
+	settings_read(&st);
+	CHECK(st.aprs_link == 1 && st.aprs_link_hz == 0);
+	c.link_hz = 0;	// none: the default
+	aprs_set_cfg(&c, now);
+	aprs_get_cfg(&c);
+	CHECK(c.link_hz == LINK_HZ);
+	// The codeplug's APRS record keeps APRS's own frequency, link or not
+	strcpy(cp_name, "Q1TST");
+	aprs_ax25_identity();
+	CHECK(aprs_to_codeplug() && cp_hz == APRS_HZ);
+	c.link = false;
+	aprs_set_cfg(&c, now);
+	settings_read(&st);
+	CHECK(st.aprs_link == 0);
+}
+
+static void test_klink_beacon(void)
+{
+	hal_afsk_t saved = fake_afsk;
+	fake_afsk = (hal_afsk_t){ .tx_start = a_tx_start, .tx_pcm_start = k_tx_pcm_start, .tx_busy = k_tx_busy,
+				  .tx_stop = k_tx_stop };
+	memset(&ktx, 0, sizeof ktx);
+	reset();
+	heap_allocs = heap_frees = 0;
+	aprs_set_test_call("q1tst");
+	configure(60, false);
+	link_on(LINK_HZ);
+	run(59u * 1000u);
+	CHECK(ktx.starts == 0 && hw.starts == 0);
+	CHECK(wait_pcm(1, 5000));
+	// The link's channel, 25 kHz, its level (4 kHz), PCM and no tones
+	CHECK(hw.tx_calls == 1 && hw.tx_hz == LINK_HZ && hw.tx_bw == RADIO_BW_25K && hw.starts == 0);
+	CHECK(ktx.level == klink_level(APRS_LEVEL_DEFAULT) && sm.view.state == RS_TX);
+	wait_idle();
+	CHECK(!ktx.busy && ktx.stops == 1 && !hw.keyed && hw.rx_hz == CH_HZ && sm.view.state == RS_IDLE);
+	CHECK(heap_allocs >= 1 && heap_allocs == heap_frees);	// the burst's memory, back
+	k_hear_sent();
+	// One burst from us to everyone, on the shared level, which is all we have; the frame without a path
+	CHECK(kh.headers == 1 && kh.h.kind == TL_K_UI && strcmp(kh.h.src, "Q1TST-7") == 0);
+	CHECK(strcmp(kh.h.dst, TL_CALL_ALL) == 0 && kh.h.level == TL_L_SHARED && kh.h.top == TL_L_SHARED);
+	CHECK(kh.nlines == 1 && strcmp(kh.lines[0], "Q1TST-7>" APRS_TOCALL ":!4903.50N/07201.75W[RadioFoundry test") == 0);
+	if (kh.nlines > 0) {
+		printf("# on the link: %s\n", kh.lines[0]);
+	}
+	aprs_view_t v;
+	aprs_get_view(&v);
+	CHECK(v.rf_sent == 1);
+	// Off again: AFSK on the APRS frequency, with its path
+	aprs_cfg_t c;
+	aprs_get_cfg(&c);
+	c.link = false;
+	aprs_set_cfg(&c, now);
+	run(55u * 1000u);
+	CHECK(wait_start(1, 8000) && hw.tx_hz == APRS_HZ && ktx.starts == 1);
+	CHECK(nframes == 1 && strstr(frames[0], ",WIDE1-1,WIDE2-1:") != NULL);
+	wait_idle();
+	fake_afsk = saved;
+}
+
+// A radio's burst with an FSK chip, as 8 kHz receive audio: its preamble, the header, the blocks
+static int16_t kin[60000];
+static size_t kin_n, kin_pos;
+static void k_burst_in(const char *tnc2)
+{
+	ax25_frame_t f;
+	uint8_t frame[AX25_FRAME_MAX];
+	CHECK(ax25_from_tnc2(tnc2, strlen(tnc2), &f));
+	size_t n = ax25_encode(&f, frame, sizeof frame);
+	unsigned over = TL_BLK_HEAD + 2u + TL_BLK_PAR, blen = n + over < 127 ? (unsigned)n + over : 127, cap = blen - over;
+	unsigned nblk = ((unsigned)n + cap - 1) / cap;
+	tl_hdr_t h = { .kind = TL_K_UI, .level = TL_L_SHARED, .top = TL_L_FSK15K, .nblk = (uint8_t)nblk,
+		       .blen = (uint8_t)blen, .burst = 3 };
+	strcpy(h.src, f.src.call);
+	if (f.src.ssid) {
+		snprintf(h.src + strlen(h.src), sizeof h.src - strlen(h.src), "-%u", f.src.ssid);
+	}
+	strcpy(h.dst, TL_CALL_ALL);
+	static uint8_t hb[TL_HDR_LEN], blk[4][127];
+	const uint8_t *bl[4];
+	tl_hdr_encode(&h, hb);
+	for (unsigned b = 0; b < nblk; b++) {
+		uint32_t off = b * cap, dl = (uint32_t)n - off < cap ? (uint32_t)n - off : cap;
+		tl_blk_t k = { (uint8_t)b, 3, 21, TL_PT_AX25, 0, off, (uint32_t)n, frame + off, (uint16_t)dl };
+		tl_blk_encode(&k, TL_L_SHARED, (uint8_t)blen, blk[b]);
+		bl[b] = blk[b];
+	}
+	static tl_smod_tx_t tx;
+	tl_smod_tx_cfg_t cfg = { .amp = 6000, .deemph = false, .invert = false, .leadin = TL_HDR_PREAMBLE };
+	CHECK(tl_smod_tx_begin(&tx, &cfg, hb, bl, nblk, blen));
+	kin_n = 800;	// 100 ms of silence first
+	memset(kin, 0, sizeof kin);
+	kin_n += tl_smod_tx_read(&tx, kin + kin_n, sizeof kin / sizeof kin[0] - kin_n - 800);
+	kin_n += 800;
+	kin_pos = 0;
+}
+static uint16_t k_rx_read(int16_t *buf, uint16_t max)
+{
+	uint16_t k = 0;
+	while (k < max && k < 200u && kin_pos < kin_n) {	// 25 ms at 8 kHz a poll: real time
+		buf[k++] = kin[kin_pos++];
+	}
+	return k;
+}
+static int k_rx_starts, k_rx_stops;
+static bool k_rx_start(void) { k_rx_starts++; return true; }
+static void k_rx_stop(void) { k_rx_stops++; }
+
+static void test_klink_rx(void)
+{
+	hal_afsk_t saved = fake_afsk;
+	fake_afsk = (hal_afsk_t){ .tx_start = a_tx_start, .tx_pcm_start = k_tx_pcm_start, .tx_busy = k_tx_busy,
+				  .tx_stop = k_tx_stop, .rx_rate_hz = 8000, .rx_start = k_rx_start, .rx_read = k_rx_read,
+				  .rx_stop = k_rx_stop };
+	memset(&ktx, 0, sizeof ktx);
+	kin_n = kin_pos = 0;
+	k_rx_starts = k_rx_stops = 0;
+	reset();
+	heap_allocs = heap_frees = 0;
+	chan.rx_hz = chan.tx_hz = LINK_HZ;	// the radio on the link's channel
+	settings_init();
+	radio_sm_init(&sm, now);
+	strcpy(cp_name, "Q1TST");
+	aprs_ax25_identity();
+	run(200);
+	CHECK(!aprs_rx_listening());	// APRS's frequency is 144.575 until the link is on
+	link_on(LINK_HZ);
+	run(200);
+	CHECK(aprs_rx_listening() && klink_rx_running() && heap_allocs == 1 && k_rx_starts == 1);
+	// A message to us and a position, each a burst from a Kerchunk Deck
+	k_burst_in("ZL0TDK-7>APZTDK::Q1TST-7  :Tea on at the hut{12");
+	for (int i = 0; i < 400 && kin_pos < kin_n; i++) {
+		run(RADIO_POLL_MS);
+	}
+	CHECK(inbox_count() == 1);
+	aprs_station_t st;
+	CHECK(aprs_station_find("ZL0TDK-7", &st));
+	k_burst_in("ZL0TDK-7>APZTDK:=3911.40S/17535.70E[T-Deck in the valley");
+	for (int i = 0; i < 400 && kin_pos < kin_n; i++) {
+		run(RADIO_POLL_MS);
+	}
+	CHECK(aprs_station_find("ZL0TDK-7", &st) && st.pos_ms != 0);
+	klink_stats_t ks;
+	klink_stats(&ks);
+	CHECK(ks.frames == 2);
+	// Our ack goes back on the link
+	CHECK(wait_pcm(1, 10000));
+	wait_idle();
+	k_hear_sent();
+	CHECK(kh.nlines == 1 && strcmp(kh.lines[0], "Q1TST-7>" APRS_TOCALL "::ZL0TDK-7 :ack12") == 0);
+	run(500);
+	CHECK(aprs_rx_listening() && klink_rx_running());	// listening again after sending
+	// The link off: APRS back on 144.575, the link's modem stopped and its memory back
+	aprs_cfg_t c;
+	aprs_get_cfg(&c);
+	c.link = false;
+	aprs_set_cfg(&c, now);
+	run(200);
+	CHECK(!aprs_rx_listening() && !klink_rx_running() && heap_allocs == heap_frees);
+	fake_afsk = saved;
+}
+#endif
+
 int main(void)
 {
 	test_defaults();
@@ -4691,6 +5003,11 @@ int main(void)
 	test_station_lookup();
 	test_station_range();
 	test_heard_hook();
+#endif
+#if CONFIG_KERCHUNK_LINK
+	test_klink_cfg();
+	test_klink_beacon();
+	test_klink_rx();
 #endif
 #if CONFIG_PACKET
 	test_pkt_mode();

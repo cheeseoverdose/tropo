@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 Open25-DM32 Authors -->
+<!-- Copyright (c) 2026 The Tramper Nav Basic Authors -->
 # Baofeng DM-32UV hardware
 
 This page covers what is needed to bring up the DM-32UV: SoC, memory, peripherals, pins, RF chip, audio, flash,
@@ -1276,6 +1277,12 @@ peak with 1.8 / 2.9 kHz mark / space deviation. Receive decodes off air. While A
 speaker plays FM through the HR_C7000 instead of straight from the FD6818. A flat transmitter at a strong level shows
 320-400 Hz 1-10 dB under the tones: 50-80 % decode with one demodulator path, 12 of 12 with both. Both paths take about
 6 % of the CPU at 8 kHz.
+
+The Kerchunk link's shared level ([kerchunk-link.md](kerchunk-link.md)) goes out on the same path: its level is 5/4 of
+APRS's, so the default 50 gives PCM 558, which by the figures above should be about 4.0 kHz, the link's deviation. Not
+yet measured: the deviation it gives, which way a chip of 1 deviates (up is wanted), how the input's rising response
+shapes the chips (the host model of about 4 dB from 1.2 to 2.2 kHz decodes without the transmit de-emphasis), the
+receive audio's hum on 70 cm, and the carrier against a reference (a T-Deck's crystal has a trim of its own).
 
 ### 9.2 PCM paths for USB and serial audio
 
