@@ -685,3 +685,11 @@ switch = "TROPO_LINK"
 spec = "docs/spec/tropo-link.md"
 source = ["core/klink/klink.c", "core/klink/tl_frame.c", "core/klink/tl_rs.c", "core/klink/tl_smodem.c",
           "core/aprs/aprs_ax25.c", "core/ui/ui_aprs.c", "core/debuglink/debuglink_link.c"]
+
+[feature.weather]
+switch = "WEATHER"
+spec = "docs/spec/weather.md"
+
+[feature.dstar]
+switch = "DSTAR"
+spec = "docs/spec/dstar.md"
