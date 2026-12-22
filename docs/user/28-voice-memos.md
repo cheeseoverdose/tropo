@@ -20,6 +20,6 @@ radio keys by itself: no PTT to hold. The full description is in [the spec](../s
 
 ## Limits
 
-- A memo with its ID is never longer than 2 minutes on the air, nor than the channel's transmit time-out.
+- A memo with its ID is never longer than 2 min 30 s on the air, nor than the channel's transmit time-out.
 - The level is **Tools > APRS**'s audio level, the one APRS tones use.
 - If the Pi falls 2 seconds behind (its Wi-Fi or the cable busy), the radio stops the memo.

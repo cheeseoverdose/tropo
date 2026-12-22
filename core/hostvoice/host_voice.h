@@ -19,8 +19,8 @@
 #define HOST_VOICE_RATE		6000u	// the stream's samples a second, two to a byte: 3000 bytes a second
 #define HOST_VOICE_OUT_RATE	8000u	// the board's PCM path
 #define HOST_VOICE_RING		2048u	// the stream ahead of what is sent: 0.68 s
-#define HOST_VOICE_MAX_MS	110000u	// the longest recording BEGIN takes
-#define HOST_VOICE_AIR_MAX_MS	120000u	// ... and the most it may take on the air, with the key-up and the ID: 2 min
+#define HOST_VOICE_MAX_MS	140000u	// the longest recording BEGIN takes
+#define HOST_VOICE_AIR_MAX_MS	150000u	// ... and the most it may take on the air, with the key-up and the ID: 2 min 30 s
 #define HOST_VOICE_STARVED_MS	2000u	// the computer this far behind: it has stopped, so does the sending
 #define HOST_VOICE_IDLE_MS	10000u	// begun, not on the air yet, no new bytes this long: the computer has gone
 #define HOST_VOICE_ID_WPM	20u	// the Morse ID after the recording

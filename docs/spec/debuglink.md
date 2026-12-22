@@ -1259,7 +1259,7 @@ limit, 6 the channel busy (the channel's why: it goes once clear), 7 not FM, 8 s
 amateur band, 11 no callsign, 12 longer than the channel's time-out, 13 the transmit checks (deny: `tx_deny_t`). The
 channel's why is 0 or 6 when it would take a recording.
 
-BEGIN answers `DL_ST_BAD_ARG` for no length, more than 110 s of recording or more than 2 minutes on the air,
+BEGIN answers `DL_ST_BAD_ARG` for no length, more than 140 s of recording or more than 2 min 30 s on the air,
 `DL_ST_BUSY` while one is begun or being sent (or its ring is on its way back) or without the memory now, and
 `DL_ST_REFUSED` followed by why u8 and deny u8 for no callsign, a channel that can't send it, or one longer than the
 channel's time-out. DATA takes the bytes from `written` on that the ring has room for (`read` + the ring's size);

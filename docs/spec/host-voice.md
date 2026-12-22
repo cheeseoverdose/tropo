@@ -16,7 +16,7 @@ our callsign in Morse. The computer starts each one; nothing on the radio has to
 | Keying | the channel's frequency, bandwidth, the power in use and its transmit tone (a repeater that wants one passes it on); the carrier 150 ms before the audio |
 | Audio | the recording, then 500 ms of silence, then our callsign (the one APRS and packet frames carry, without its SSID) in Morse: 800 Hz, 20 words a minute (a dot 60 ms), 5 ms rise and fall, at half the recording's peak level |
 | Level | Tools > APRS's level (the deviation APRS tones use), the recording's full scale at it |
-| Length | at most 110 s of recording (`HOST_VOICE_MAX_MS`), and at most 2 minutes on the air with the key-up, the gap and the ID (`HOST_VOICE_AIR_MAX_MS`); no longer than the channel's transmit time-out |
+| Length | at most 140 s of recording (`HOST_VOICE_MAX_MS`), and at most 2 min 30 s on the air with the key-up, the gap and the ID (`HOST_VOICE_AIR_MAX_MS`); no longer than the channel's transmit time-out |
 | When | once the computer says GO with the ring full, and the channel is clear: idle, no PTT, no monitor, no APRS transmission, no other PCM sending. Waited for up to 30 s, then stopped |
 | Ends | the ID's last element (sent); PTT, the computer's CANCEL, the computer 2 s behind (`HOST_VOICE_STARVED_MS`), or the time limit: the expected time on the air and 5 s, never past 2 minutes (stopped) |
 
