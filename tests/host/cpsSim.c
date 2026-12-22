@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 The Tropo Authors
 // The open-firmware CPS shim on a simulated 16 MB flash with the DM-1701 map, served on stdin / stdout, so host tools
 // (tools/cps_client.py --exec) can be tested without a radio. The debug link's frames on the same stream get VERSION
 // and the fast codeplug protocol (CODEPLUG, docs/spec/cps-fast.md; tools/cps_fast.py --exec):
@@ -30,6 +31,10 @@
 #include "settings/settings.h"
 #include "storage/storage.h"
 #include "sim/sim_flash.h"
+#if CONFIG_SATELLITE_TLE
+#include "satellite/channels.h"
+#include "satellite/store.h"
+#endif
 
 void storage_lock(void) {}
 void storage_unlock(void) {}
@@ -43,7 +48,10 @@ static hal_flash_map_t map = {
 	.openfw_eeprom = 0, .openfw_flash = 0x020000u, .openfw_end = 0xE00000u,
 	.calibration_addr = 0x010000u, .calibration_size = 0x200u,
 	.native_addr = 0xE00000u, .native_size = 0x100000u,
-	.staging_addr = 0xF00000u, .staging_size = 0x040000u,
+	.staging_addr = 0xF00000u, .staging_size = CONFIG_SATELLITE_TLE ? 0x03D000u : 0x040000u,
+	// cpsSimSat: the satellite inventory's three sectors, taken from the end of the staging area
+	.satellite_addr = CONFIG_SATELLITE_TLE ? 0xF3D000u : 0u,
+	.satellite_size = CONFIG_SATELLITE_TLE ? 0x003000u : 0u,
 };
 
 static uint32_t radio_type(void) { return 8; }
@@ -51,6 +59,15 @@ static const hal_cps_t cps_info = { .radio_type = radio_type };
 static band_t bands[] = { { 136000000, 174000000, true }, { 400000000, 480000000, true } };
 const board_t board = { .name = "sim", .bands = bands, .band_count = 2, .power_count = 9, .flash = &sim_flash,
 			.cps = &cps_info };
+
+#if CONFIG_SATELLITE_TLE
+// cpsSimSat, a radio with satellite tracking for the installers (tools/satellite_tle.py and what drives it): the
+// inventory, its transfers and the frequency profiles are the real store's behind the real SATELLITE command
+// (debuglink_satellite.c). The Satellites zone's sync, which no installer asks for, isn't here
+bool satellite_channels_sync(void) { return false; }
+bool satellite_channels_sync_schedule(void) { return false; }
+satellite_channels_sync_status_t satellite_channels_sync_status(void) { return SATELLITE_CHANNELS_SYNC_IDLE; }
+#endif
 
 static uint32_t millis(void)
 {
@@ -245,6 +262,9 @@ static const char *features = "FM,DMR,CPS_FAST,"
 #if CONFIG_IDDB_COMPACT
 	"IDDB_COMPACT,"
 #endif
+#if CONFIG_SATELLITE_TLE
+	"SATELLITE_TLE,"
+#endif
 	"HOSTLINK,DEBUGLINK";
 
 static size_t dl_handle(uint8_t cmd, const uint8_t *req, uint16_t len, uint8_t *o, size_t cap)
@@ -259,6 +279,28 @@ static size_t dl_handle(uint8_t cmd, const uint8_t *req, uint16_t len, uint8_t *
 		return cps_fast_cmd(req, len, o, cap, millis());
 	case DL_CMD_IDDB:
 		return debuglink_cmd_iddb(req, len, o, cap);
+#if CONFIG_SATELLITE_TLE
+	case DL_CMD_SATELLITE:
+		return debuglink_cmd_satellite(req, len, o, cap);
+	case DL_CMD_GET_VIEW: {
+		// The view's first section (core) with the bands alone: an installer reads them before it stages a frequency
+		// profile, as it does on a radio (debuglink_view.c)
+		uint32_t ms = millis();
+		if (len < 1 || req[0] != 0u || cap < 96u) {
+			o[0] = DL_ST_BAD_ARG;
+			return 1;
+		}
+		int n = snprintf((char *)o + 6, cap - 6, "section=core\nbands=%u-%u,%u-%u\n", (unsigned)bands[0].lo_hz,
+				 (unsigned)bands[0].hi_hz, (unsigned)bands[1].lo_hz, (unsigned)bands[1].hi_hz);
+		o[0] = DL_ST_OK;
+		o[1] = (uint8_t)ms;
+		o[2] = (uint8_t)(ms >> 8);
+		o[3] = (uint8_t)(ms >> 16);
+		o[4] = (uint8_t)(ms >> 24);
+		o[5] = 0xFFu;
+		return 6u + (size_t)(n < 0 ? 0 : n);
+	}
+#endif
 	default:
 		o[0] = DL_ST_UNKNOWN_CMD;
 		return 1;

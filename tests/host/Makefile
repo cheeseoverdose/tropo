@@ -1960,6 +1960,24 @@ SIMDL   := $(CPSF) $(CORE)/debuglink/dl_frame.c $(CORE)/debuglink/debuglink_iddb
 cpsSim: cpsSim.c $(CPS) $(SIMDL) $(CORE)/codeplug/dmr_iddb.c $(wildcard $(CORE)/cps/*.h $(CORE)/codeplug/*.h $(CORE)/settings/*.h $(CORE)/storage/*.h)
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_TFTP=0 -o $@ cpsSim.c $(CPS) $(SIMDL) $(CORE)/codeplug/dmr_iddb.c
 
+# tools/satellite_tle.py, the satellite inventory's installer, against cpsSimSat: cpsSim as a radio with satellite
+# tracking is built, the real store behind the real SATELLITE command on a simulated flash (satelliteClientTest.py).
+# The installer's own tests use a stand-in for the radio and the store's a stand-in for the installer: this is both
+TESTS   += cpsSimSat
+cpsSimSat: cpsSim.c $(CPS) $(SIMDL) $(CORE)/codeplug/dmr_iddb.c $(CORE)/debuglink/debuglink_satellite.c \
+	   $(CORE)/satellite/store.c $(CORE)/satellite/orbit.c $(CORE)/satellite/frequency.c \
+	   $(wildcard $(CORE)/cps/*.h $(CORE)/codeplug/*.h $(CORE)/settings/*.h $(CORE)/storage/*.h $(CORE)/satellite/*.h)
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_TFTP=0 -DCONFIG_SATELLITE_TLE=1 -o $@ cpsSim.c $(CPS) $(SIMDL) \
+		$(CORE)/codeplug/dmr_iddb.c $(CORE)/debuglink/debuglink_satellite.c $(CORE)/satellite/store.c \
+		$(CORE)/satellite/orbit.c $(CORE)/satellite/frequency.c
+
+run: run-satclient
+run-satclient: cpsSimSat
+ifneq ($(PYTHON),)
+	$(PYTHON) -B satelliteClientTest.py
+endif
+.PHONY: run-satclient
+
 run: run-cpsclient
 run-cpsclient: cpsSim
 ifneq ($(PYTHON),)
@@ -2198,7 +2216,7 @@ run-boards::
 # Every test in TESTS must be run by a group: run: $(TESTS) above expands before the later TESTS += lines, so a test
 # missing from its group's run lines is built by no rule and run by none (two were, unnoticed). HELPERS are programs
 # a test script drives, not tests of their own
-HELPERS := pppPeer cpsSim cpsSimTopo snmpPeer
+HELPERS := pppPeer cpsSim cpsSimTopo cpsSimSat snmpPeer
 run: check-run
 check-run:
 	@for t in $(filter-out $(HELPERS),$(TESTS)); do \
