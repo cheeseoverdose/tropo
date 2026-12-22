@@ -47,7 +47,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: false
 
@@ -68,7 +68,7 @@ jobs:
       - name: Compiler from the cache
         id: cache
         if: steps.image.outputs.run == ''
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ~/toolchains/csky-elf
           key: csky-elf-${{ runner.os }}-${{ hashFiles('tools/build-csky-toolchain.sh', 'platform/hrc7000/platform.toml') }}
@@ -82,7 +82,7 @@ jobs:
 
       - name: Keep the compiler for the next runs
         if: steps.image.outputs.run == '' && steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ~/toolchains/csky-elf
           key: csky-elf-${{ runner.os }}-${{ hashFiles('tools/build-csky-toolchain.sh', 'platform/hrc7000/platform.toml') }}
@@ -269,7 +269,7 @@ jobs:
             echo "::endgroup::"
           done
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: tropo-firmware
           path: |
@@ -277,7 +277,7 @@ jobs:
             out/topo-loader.html
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: build-logs
@@ -299,7 +299,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: false
           fetch-depth: 1
@@ -307,7 +307,7 @@ jobs:
       - name: third_party submodules (the site asks make for each board's switches)
         run: tools/checkout-submodules.sh
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: tropo-firmware
           path: out
