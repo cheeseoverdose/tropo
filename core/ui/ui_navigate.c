@@ -21,6 +21,7 @@
 #if CONFIG_NAVIGATE
 #include <string.h>
 #include "ui_nav.h"
+#include "ui_svc_aprs.h"
 #include "fmt.h"
 #include "i18n.h"
 #include "navigate/nav_geo.h"
@@ -427,6 +428,57 @@ void ui_navigate_show(int32_t lat, int32_t lon, const char *name)
 	map_moved();
 	page = PG_MAP;
 	map_was_on = true;	// asked for: no reminder that the map is off the radio
+	ui_push(SCR_NAV, NAV_ARG_HEARD);
+}
+
+static bool map_center(const nav_view_t *v, int32_t *lat, int32_t *lon);
+
+// The heard map put on the station heard before the one it shows (dir 1: the next in Stations heard, newest first;
+// -1: the one before), of those that sent a position, round and round: the crosshair on it, its callsign beside.
+// False with no such station
+static bool heard_step(int dir)
+{
+	aprs_station_t s;
+	int n = (int)ui_svc_aprs_station_count(), cur = -1;
+	for (int k = 0; k < n && panning && pan_name[0] && cur < 0; k++)
+		if (ui_svc_aprs_station((uint8_t)k, &s) && strcmp(s.call, pan_name) == 0)
+			cur = k;
+	for (int t = 1; t <= n; t++) {
+		int i = cur < 0 ? (dir > 0 ? t - 1 : n - t) : ((cur + dir * t) % n + n) % n;
+		if (!ui_svc_aprs_station((uint8_t)i, &s) || !s.has_pos)
+			continue;
+		pan_lat = s.lat;
+		pan_lon = s.lon;
+		panning = true;
+		str_copy(pan_name, sizeof pan_name, s.call);
+		map_moved();
+		ui_dirty();
+		return true;
+	}
+	return false;
+}
+
+// The APRS map (Tools > APRS > APRS map): the heard map on the radio, the stations heard round it; with no position
+// of the radio's own, on the station heard last that sent one. On it 1 and 3 step through the stations (heard_step)
+void ui_navigate_show_heard(void)
+{
+	nav_view_t v;
+	int32_t lat, lon;
+	ui_svc_nav_view(&v);
+	if (!nav_under.held) {
+		nav_under.held = true;
+		nav_under.panning = panning;
+		nav_under.page = page;
+		nav_under.lat = pan_lat;
+		nav_under.lon = pan_lon;
+	}
+	panning = false;
+	pan_name[0] = '\0';
+	page = PG_MAP;
+	if (!(v.ready && map_center(&v, &lat, &lon)))
+		(void)heard_step(1);
+	map_moved();
+	map_was_on = true;
 	ui_push(SCR_NAV, NAV_ARG_HEARD);
 }
 
@@ -1064,6 +1116,39 @@ static __attribute__((noinline)) void aprs_names(void)
 			n_aprs_placed++;
 			break;
 		}
+	}
+}
+
+// With nothing of them in the log (its setting off, or no clock yet to log by): the stations in APRS's own list, each
+// where its last position put it, an arrow along its course or a dot, and its callsign beside it where there is room.
+// noinline: its station copy leaves the stack before the waypoints' calls
+static __attribute__((noinline)) void heard_list_overlay(const proj_t *pj, int rot)
+{
+	color_t c = aprs_color();
+	const font_t *f = ui_layout.tiny;
+	uint8_t n = ui_svc_aprs_station_count();
+	for (uint8_t i = 0; i < n; i++) {
+		aprs_station_t s;
+		int32_t x, y;
+		if (!ui_svc_aprs_station(i, &s) || !s.has_pos)
+			continue;
+		project(pj, s.lat, s.lon, &x, &y);
+		if (x < clip_x0 - 4 || x > clip_x1 + 4 || y < clip_y0 - 4 || y > clip_y1 + 4)
+			continue;
+		if (s.course != 0xFFFFu && s.speed_kn != 0xFFFFu && s.speed_kn > 0)
+			station_arrow((int)x, (int)y, (((int)s.course - rot) % 360 + 360) % 360, c);
+		else
+			disc((int)x, (int)y, 3, c);
+		if (panning && pan_name[0] && strcmp(s.call, pan_name) == 0)
+			continue;	// its callsign is by the crosshair already
+		int tw = gfx_text_width(f, s.call), lx = (int)x + 8, ly = (int)y - f->h / 2;
+		if (!take(lx - 1, ly, tw + 2, f->h)) {
+			lx = (int)x - 8 - tw;
+			if (!take(lx - 1, ly, tw + 2, f->h))
+				continue;
+		}
+		gfx_fill(lx - 1, ly, tw + 2, f->h, ui_col.bg);
+		gfx_text(f, lx, ly, s.call, c);
 	}
 }
 
@@ -1883,6 +1968,8 @@ static void draw_map(const nav_view_t *v, int y)
 	(void)ui_svc_nav_wpt_each(wpt_draw, &wd);
 	if (heard && !aprs_first)
 		aprs_overlay(v, &pj, rot, true);
+	if (heard_map() && (!heard || pick.n == 0))
+		heard_list_overlay(&pj, rot);	// nothing of them logged: those in APRS's own list
 #if CONFIG_NAV_BASEMAP
 	bm_points(&pj, &bmb, bar_m, true, !v->set.names_hidden, kept);
 #endif
@@ -2997,6 +3084,12 @@ static bool nav_key(const input_event_t *ev)
 			panning = true;
 			(void)pan_key(ev);
 		}
+		return true;
+	} else if (ev->gesture == GESTURE_PRESS && page == PG_MAP && heard_map() &&
+		   (ev->action == ACT_DIGIT_1 || ev->action == ACT_DIGIT_3)) {
+		// the APRS map: 3 the next station heard, 1 the one before, the map put on it
+		if (!heard_step(ev->action == ACT_DIGIT_3 ? 1 : -1))
+			ui_toast(TR(APRS_TOAST_NO_POSITIONS, "No station has sent a position"));
 		return true;
 	} else if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9) {
 		return true;	// the pages turn with Left / Right; on the map 5 is already on the radio

@@ -26,6 +26,17 @@ enum {
 	TL_L_FSK4K8,		// GFSK 4800 bit/s, +-2.4 kHz, BT 0.5
 	TL_L_FSK9K6,		// GFSK 9600 bit/s, +-2.4 kHz, BT 0.5
 	TL_L_FSK15K,		// GFSK 15000 bit/s, +-3.75 kHz, BT 0.5
+	// The weak-signal levels: slower than any of the above and heard deeper into the noise, in the same channel.
+	// Numbered after the rest, so every level keeps the number it has always had on the air
+	TL_L_LORA10,		// LoRa SF10, 20.8 kHz, CR 4/5
+	TL_L_LORA11,		// LoRa SF11, 20.8 kHz, CR 4/5 (also the weak-signal calling level)
+	TL_L_LORA12,		// LoRa SF12, 20.8 kHz, CR 4/5 (also a weak-signal calling level)
+	TL_L_LORA12N,		// LoRa SF12, 10.4 kHz, CR 4/5: the narrow one, the deepest (also a calling level)
+	// The wide levels: faster than 15 kbit/s, in more spectrum than a 25 kHz channel. A station uses them only when
+	// its top level is set to one, and then only with another that has done the same
+	TL_L_FSK38K,		// GFSK 38400 bit/s, +-9.6 kHz, BT 0.5: about 60 kHz wide
+	TL_L_FSK100K,		// GFSK 100000 bit/s, +-25 kHz, BT 0.5: about 150 kHz wide (also the fast calling level)
+	TL_L_FSK300K,		// GFSK 300000 bit/s, +-75 kHz, BT 0.5: the chip's fastest, about 450 kHz wide
 	TL_L_COUNT
 };
 enum { TL_MOD_MANCH, TL_MOD_FSK, TL_MOD_LORA };
@@ -43,15 +54,36 @@ typedef struct {
 } tl_level_t;
 
 extern const tl_level_t tl_levels[TL_L_COUNT];
-#define TL_LADDER_LEN 6
-extern const uint8_t tl_ladder[TL_LADDER_LEN];	// LORA9 .. FSK15K
+#define TL_LADDER_LEN 13
+extern const uint8_t tl_ladder[TL_LADDER_LEN];	// slowest first: LORA12N, LORA12 .. LORA9 .. FSK15K, FSK38K .. FSK300K
+// The rungs a station's top level is one of: tl_ladder from here on (LORA9 .. FSK300K)
+#define TL_LADDER_FAST 4
+#define TL_LADDER_FAST_LEN (TL_LADDER_LEN - TL_LADDER_FAST)
 // A level's rung on the ladder; the shared level counts as the 4.8k rung (about the signal it needs)
 int tl_rung(uint8_t level);
+// The levels a station may call on (every header goes out on it, and it is the one level a station listens on): the
+// shared level, which FM radios hear too; LoRa SF7, farther; LoRa SF11, SF12 and the narrow SF12, the weak-signal
+// ones, far slower; 100 kbit/s FSK, the fast one, for radios near each other: with the header and the ACK fast too,
+// a burst's blocks at the wide levels aren't kept waiting. Only the shared level is heard by a radio with FSK
+// through its FM audio path
+bool tl_calling_ok(uint8_t level);
+// A weak-signal level: slower than LoRa SF9, for LilyGO radios among themselves
+bool tl_weak(uint8_t level);
+// A wide level: more spectrum than a 25 kHz channel
+bool tl_wide(uint8_t level);
+// A level a station's top level may be: the shared one (a radio that has no other), or one of the fast rungs
+bool tl_top_ok(uint8_t level);
+// The slowest rung a burst's blocks go down to. Blocks slower than the header that announces them gain nothing, so
+// it is the calling level's own rung when that is a weak-signal one or the fast one, and LoRa SF9's on the shared
+// level and LoRa SF7 (as it always was)
+int tl_floor_rung(uint8_t calling);
 
 // ---- Physical constants ---------------------------------------------------------------------------------------------
 #define TL_SYNC_HDR_WORD	0x2DD4u		// header sync, data word; on the shared level sent Manchester coded
 #define TL_SYNC_BLK_WORD	0x7E19u		// block sync on the shared level, data word
 #define TL_SYNC_FSK		0x930B51DEu	// block sync on the FSK levels (32 bits, sent as is)
+#define TL_SYNC_FSK_HDR		0x6CF4AE21u	// header sync on an FSK calling level: the block sync's complement, so a
+						// radio listening for headers isn't set off by other stations' blocks
 #define TL_LORA_SYNC		0x12u		// LoRa sync word (private)
 #define TL_HDR_PREAMBLE		96		// chips of preamble before a header from an SX1262 radio (shared level)
 #define TL_MANCH_GAP_CHIPS	32		// preamble before each shared-level block
@@ -109,7 +141,11 @@ bool tl_hdr_decode(uint8_t buf[TL_HDR_LEN], const uint8_t *bad, tl_hdr_t *h);
 #define TL_BLK_PAR	16
 #define TL_BLK_PAR_LORA	4
 #define TL_BLK_MIN	(TL_BLK_HEAD + 2 + TL_BLK_PAR + 1)
-static inline unsigned tl_blk_par(uint8_t level) { return level >= TL_L_LORA9 && level <= TL_L_LORA5 ? TL_BLK_PAR_LORA : TL_BLK_PAR; }
+static inline unsigned tl_blk_par(uint8_t level)
+{
+	bool lora = (level >= TL_L_LORA9 && level <= TL_L_LORA5) || (level >= TL_L_LORA10 && level <= TL_L_LORA12N);
+	return lora ? TL_BLK_PAR_LORA : TL_BLK_PAR;
+}
 enum { TL_PT_AX25 = 1, TL_PT_MAIL = 2, TL_PT_OBJECT = 3, TL_PT_FILE = 4, TL_PT_TEXT = 5 };
 
 typedef struct {

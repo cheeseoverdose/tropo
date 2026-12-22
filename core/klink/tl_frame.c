@@ -17,18 +17,48 @@ const tl_level_t tl_levels[TL_L_COUNT] = {
 	[TL_L_FSK4K8] = { TL_MOD_FSK, 4800, 2400, 0, TL_FSK_PREAMBLE, 255, -116, 4800, "4.8k" },
 	[TL_L_FSK9K6] = { TL_MOD_FSK, 9600, 2400, 0, TL_FSK_PREAMBLE, 255, -113, 9600, "9.6k" },
 	[TL_L_FSK15K] = { TL_MOD_FSK, 15000, 3750, 0, TL_FSK_PREAMBLE, 255, -111, 15000, "15k" },
+	// The weak-signal levels. A block's most bytes keep one block near 9 s at SF10, 11 s at SF11, 20 s at SF12 and
+	// 40 s at the narrow SF12 (half the bandwidth: twice as long, and 3 dB deeper)
+	[TL_L_LORA10] = { TL_MOD_LORA, 20833, 0, 10, 8, 120, -137, 160, "LoRa 160" },
+	[TL_L_LORA11] = { TL_MOD_LORA, 20833, 0, 11, 8, 80, -139, 90, "LoRa 90" },
+	[TL_L_LORA12] = { TL_MOD_LORA, 20833, 0, 12, 8, 80, -142, 50, "LoRa 50" },
+	[TL_L_LORA12N] = { TL_MOD_LORA, 10417, 0, 12, 8, 80, -145, 25, "LoRa 25 narrow" },
+	// The wide levels. A longer preamble than the other FSK levels': at these speeds it is what gives the receiver
+	// the time to read one block out of the chip before the next one's bytes arrive (about 2.5 ms)
+	[TL_L_FSK38K] = { TL_MOD_FSK, 38400, 9600, 0, 96, 255, -107, 38400, "38k wide" },
+	[TL_L_FSK100K] = { TL_MOD_FSK, 100000, 25000, 0, 240, 255, -103, 100000, "100k wide" },
+	[TL_L_FSK300K] = { TL_MOD_FSK, 300000, 75000, 0, 720, 255, -98, 300000, "300k wide" },
 };
 
-const uint8_t tl_ladder[TL_LADDER_LEN] = { TL_L_LORA9, TL_L_LORA7, TL_L_LORA5, TL_L_FSK4K8, TL_L_FSK9K6, TL_L_FSK15K };
+const uint8_t tl_ladder[TL_LADDER_LEN] = { TL_L_LORA12N, TL_L_LORA12, TL_L_LORA11, TL_L_LORA10, TL_L_LORA9, TL_L_LORA7,
+					   TL_L_LORA5, TL_L_FSK4K8, TL_L_FSK9K6, TL_L_FSK15K, TL_L_FSK38K, TL_L_FSK100K,
+					   TL_L_FSK300K };
 
 int tl_rung(uint8_t level)
 {
 	if (level == TL_L_SHARED)
-		return 3;
+		level = TL_L_FSK4K8;
 	for (int i = 0; i < TL_LADDER_LEN; i++)
 		if (tl_ladder[i] == level)
 			return i;
 	return 0;
+}
+
+bool tl_calling_ok(uint8_t level)
+{
+	return level == TL_L_SHARED || level == TL_L_LORA7 || level == TL_L_LORA11 || level == TL_L_LORA12 ||
+	       level == TL_L_LORA12N || level == TL_L_FSK100K;
+}
+
+bool tl_weak(uint8_t level) { return level >= TL_L_LORA10 && level <= TL_L_LORA12N; }
+bool tl_wide(uint8_t level) { return level == TL_L_FSK38K || level == TL_L_FSK100K || level == TL_L_FSK300K; }
+bool tl_top_ok(uint8_t level) { return level < TL_L_COUNT && !tl_weak(level); }
+
+int tl_floor_rung(uint8_t calling)
+{
+	if (calling == TL_L_SHARED || calling == TL_L_LORA7 || calling >= TL_L_COUNT)
+		return tl_rung(TL_L_LORA9);
+	return tl_rung(calling);
 }
 
 // ---- Manchester ---------------------------------------------------------------------------------------------------
@@ -239,8 +269,8 @@ bool tl_hdr_decode(uint8_t buf[TL_HDR_LEN], const uint8_t *bad, tl_hdr_t *h)
 	h->top = buf[11] >> 4;
 	if (h->level >= TL_L_COUNT)
 		return false;
-	if (h->top >= TL_L_COUNT)
-		h->top = TL_L_COUNT - 1;
+	if (!tl_top_ok(h->top))	// a top level is one of the fast ones (a weak-signal level is never one)
+		h->top = TL_L_FSK15K;
 	if (h->kind == TL_K_ACK) {
 		h->bitmap = (uint16_t)(buf[12] | (buf[13] << 8));
 		h->burst = buf[14];
@@ -349,7 +379,9 @@ uint32_t tl_airtime_us(uint8_t level, unsigned n, unsigned pre)
 
 uint32_t tl_hdr_airtime_us(uint8_t calling)
 {
-	return tl_airtime_us(calling, TL_HDR_LEN, tl_levels[calling].mod == TL_MOD_MANCH ? TL_HDR_PREAMBLE : 8);
+	uint8_t mod = tl_levels[calling < TL_L_COUNT ? calling : 0].mod;
+	// the header's preamble: the shared level's chips, a LoRa level's 8 symbols, an FSK level's own bits
+	return tl_airtime_us(calling, TL_HDR_LEN, mod == TL_MOD_MANCH ? TL_HDR_PREAMBLE : mod == TL_MOD_LORA ? 8 : 0);
 }
 
 uint32_t tl_blocks_airtime_us(uint8_t level, unsigned nblk, unsigned blen)

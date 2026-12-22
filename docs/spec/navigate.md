@@ -299,6 +299,16 @@ only map with the other stations heard on APRS (below); the station's own callsi
 names it. The navigation map's page and place wait under it: the next navigation map on top (Back down to one, or one
 opened from the menu) has them as they were, with "5 to recenter" if it was moved.
 
+Tools > APRS > APRS map opens the same heard map by itself (`ui_navigate_show_heard`): on the radio, not panned, or,
+with no center of its own (no fix, track or target), on the station heard last that sent a position. On the heard
+map 3 puts the crosshair on the next station in APRS's heard list that sent a position, its callsign beside, and 1 on
+the one before, round and round, newest first (`heard_step`); with none, a toast says so. The station picked is then
+the place OK goes to and a long OK marks, as from its page.
+
+With nothing of the stations in the log (APRS stations off, or no clock yet to log by), the heard map draws those in
+APRS's own heard list instead, each where its last position put it: an arrow along its course when it moves, else a
+dot, and its callsign beside it (right, else left) where no other name is.
+
 With APRS stations on (2.5), the heard map draws the last day of the log (all of it with Old APRS tracks); the
 navigation map never does, so its waypoints and the land stay clear. Each station's
 positions joined newest to oldest in their own color under the waypoints, and over them an arrow at its newest the way

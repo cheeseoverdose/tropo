@@ -72,8 +72,10 @@ from zero crossings and hunts either sync in either polarity; a chip pair `0 0` 
 for the Reed-Solomon. A header that decodes is a **UI burst on the shared level**: then its blocks are listened for,
 each decoded, and a block of type 1 (an AX.25 frame) goes to `aprs_rx_frame` as a frame off the air, whole or once
 its blocks have all come (they are put together by message number and offset). Everything else on the channel is
-for others: acknowledgements, DATA bursts between Tropo Decks, and bursts on the faster levels (LoRa, 4.8 to 15
-kbit/s FSK), which an FM receiver can't read. A Tropo Deck sends APRS as UI bursts on the shared level, the calling
+for others: acknowledgements, DATA bursts between Tropo Decks, and bursts on the other levels (LoRa, FSK from 4.8
+kbit/s up, the weak-signal and wide levels: `tl_frame.h` has them all, numbered 1 to 12), which an FM receiver
+can't read. Nor does it hear a Tropo Deck whose calling level isn't the shared one: on LoRa or a weak-signal
+calling level its headers are LoRa too. A Tropo Deck sends APRS as UI bursts on the shared level, the calling
 level, to everyone. With the link's data mode on for a computer on the cable, the headers and the DATA bursts to our
 callsign are that computer's too ([link-data.md](link-data.md) 3), and the modem listens on the link's channel
 whatever the switch below says.
@@ -83,7 +85,10 @@ whatever the switch below says.
 Tools > APRS > **Tropo link** (On / Off, after Send weather; dimmed without the board's PCM path): with it on, APRS
 works on the link's channel instead of APRS's frequency, and the Frequency row shows the link's channel; OK on it
 opens the frequency entry ([aprs.md](aprs.md) 10) for the channel, 432.650 MHz until set (a Tropo Deck's first
-channel). Off, APRS is back on its own frequency with AFSK, its region and custom frequency as they were; the
+channel, and the frequency New Zealand's band plan keeps for packet and data). With the entry open and nothing typed,
+the row shows the channel as `<432.650>` and it tunes like a VFO: the knob, Up and Down step it 12.5 kHz at a time,
+within the board's bands, set as they go. The hint line says "Default. Knob tunes, 0-9" on the default and "Hold OK:
+default 432.650" off it, where a long OK sets the default again and closes the entry. A digit types as before. Off, APRS is back on its own frequency with AFSK, its region and custom frequency as they were; the
 codeplug's APRS record keeps APRS's own frequency whatever the link does ([aprs.md](aprs.md) 11). To receive, the
 radio sits on a channel at the link's frequency, FM, 25 kHz, as for APRS on its frequency.
 

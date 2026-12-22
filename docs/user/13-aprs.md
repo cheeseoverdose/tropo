@@ -41,6 +41,7 @@ frequency, your position and its source, and when the next beacon goes out. If t
 | Send via | AFSK (on FM), DMR, or both |
 | KISS on USB | The radio works as a KISS TNC for APRS programs on the computer |
 | Stations heard | Stations the radio heard (radios that can receive APRS), newest first. A station that sent its position shows how far away and which way it was from yours, when the radio has a position too; the age on that row is then the age of that position. Other rows show when the station was last heard. Objects and items a station sends don't count as its position, and a position more than a day old is dropped. Select one and choose Message to fill its callsign, or Show on map to see where it is |
+| APRS map | The map with the stations you've heard on it, under Stations heard on radios with navigation. Its row shows how many of them sent a position. See The APRS map below |
 | Send weather | With a weather meter on the programming port (firmware built with the weather input): In beacon (the default) puts its reading at the start of your beacons' comment, "22.6C 59% 1017hPa"; WX station also sends weather reports while you stand still; Off sends no weather. See Weather below |
 | Tropo link | On: APRS talks to Tropo Deck radios (LilyGO T-Decks running Tropo Deck) on their 70 cm channel instead of the APRS frequency. See With Tropo Decks below. Firmware built with the link only |
 | SSID | The number after your callsign (`N0ABC-9`): 0 to 15, 7 by default. **OK** steps up, holding **OK** steps down; 0 sends the callsign alone. See SSID below. Dimmed on radios that can't send APRS over the air |
@@ -58,6 +59,23 @@ Open **Stations heard**, select a callsign, and press **OK**. **Message** is fir
 addressed to that station. **Show on map** comes next when the station has sent its position: it opens the
 heard map centered on where the station was last heard, its callsign by the crosshair ([Navigation, Map](24-navigation.md#map)).
 The heard map shows the other stations you've heard too; your navigation map doesn't. **Back** returns here. The selection stays on the same callsign when incoming packets reorder the heard list.
+
+## The APRS map
+
+**APRS map**, the row under Stations heard, opens the heard map on your own position, with the stations you've heard
+round it (without a position of your own, on the station heard last that sent one). Each station that sent a
+position is an arrow along its course, or a dot when it isn't moving, with its callsign beside it where there is
+room.
+
+- **3** picks the next station heard and puts the map on it: the crosshair on where it was, its callsign beside.
+  **1** picks the one before. They go round the stations that sent a position, newest first.
+- **OK** then goes to the station picked (the Pointer page shows the way), and holding **OK** marks a waypoint there,
+  both named after it.
+- **2 4 6 8** move the map, **Up** and **Down** zoom, **5** puts it back on you, and **Back** returns to the APRS page.
+
+With **APRS stations** on in the navigation settings the map also shows each station's track
+([Navigation, APRS stations](24-navigation.md#aprs-stations)); with it off, the stations are drawn where they were
+last heard.
 
 Scroll with **Up / Down** to see distance and direction (when both positions are known), when the station was heard,
 **Direct** or **Via digipeater**, and the position's age if it differs from the last packet's age. Speed in km/h and
@@ -223,8 +241,11 @@ radios share a 70 cm channel (432.650 MHz unless you change it), and their slowe
 for radios like this one: it goes through the FM audio path, at 1000 bits a second.
 
 1. On the APRS page, turn **Tropo link** on. APRS now works on the link's channel: your beacons, messages and
-   acks go out there, and the **Frequency** row shows the channel. To change it, press OK on that row and type the
-   digits (432650 for 432.650 MHz), then OK. It must match the T-Decks' channel.
+   acks go out there, and the **Frequency** row shows the channel. To change it, press OK on that row: it then shows
+   the channel between arrows, `<432.650>`, and the knob, **Up** and **Down** tune it like a VFO, 12.5 kHz a step,
+   set as you go. Or type the digits (432650 for 432.650 MHz). **OK** closes the row. The bottom line says when the
+   channel is the default, 432.650 MHz, which New Zealand's band plan keeps for packet and data; off it, the line
+   reads "Hold OK: default 432.650", and holding **OK** puts it back. It must match the T-Decks' channel.
 2. Make a channel on the same frequency (FM, 25 kHz) and sit on it, as you would on the APRS frequency: that is where
    the radio hears the T-Decks.
 3. Messages, positions, Stations heard, the map and weather work as on ordinary APRS. Your packets carry no

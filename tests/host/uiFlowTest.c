@@ -125,10 +125,19 @@ typedef struct {
 #define APRS_WX_UP	""
 #define APRS_WX_N	0
 #endif
+// Tools > APRS's APRS map row (the heard map, in a build with navigation) sits under Stations heard: one more Up from
+// the top to Stations heard and the rows over it
+#if CONFIG_APRS_AFSK && CONFIG_APRS_RX && CONFIG_NAVIGATE
+#define APRS_MAP_UP	"up "
+#define APRS_MAP_N	1
+#else
+#define APRS_MAP_UP	""
+#define APRS_MAP_N	0
+#endif
 // The heard map (docs/spec/navigate.md 5), the only map with the other stations heard on APRS: from the navigation
 // settings (APRS stations turned on there), the map of the first station in Tools > APRS > Stations heard, then back on
 // the radio (5)
-#define TO_HEARD_MAP	" back back 8 up up up " APRS_WX_UP "ok ok down ok 5"
+#define TO_HEARD_MAP	" back back 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok down ok 5"
 #define HEARD_MAP	"ok 6 9 ctx 0 7" TO_HEARD_MAP
 
 static const flow_t flows[] = {
@@ -1496,7 +1505,7 @@ static const flow_t flows[] = {
 	{ "G GPS signal page", "ok 6 2", "3", "shows=9_of_14_in_the_fix", 1, false },
 	{ "G GPS grid page", "ok 6 2", "4", "shows=FN42li", 1, false },
 	{ "G GPS pages wrap", "ok 6 2", "up down", "shows=Status", 2, false },
-	{ "A KISS on USB", "ok 6 8", "up up up up " APRS_WX_UP "ok", "aprs_kiss=1", 5 + APRS_WX_N, false },
+	{ "A KISS on USB", "ok 6 8", "up up up up " APRS_MAP_UP APRS_WX_UP "ok", "aprs_kiss=1", 5 + APRS_MAP_N + APRS_WX_N, false },
 #if CONFIG_TROPO_LINK
 	// The Tropo link (docs/spec/tropo-link.md 4): over SSID; on, the Frequency row is the link's channel, typed
 	{ "A Tropo link on", "ok 6 8", "up up ok", "aprs_link=1 shows=Tropo_link", 3, false },
@@ -1506,6 +1515,41 @@ static const flow_t flows[] = {
 	  "aprs_link_hz=433500000 aprs_region=0 shows=433.500", 7, false },
 	{ "A Tropo link off: the region again", "ok 6 8 up up ok ok back 8", "", "aprs_link=0 shows=N_America", 0,
 	  false },
+#endif
+#if CONFIG_APRS_AFSK && CONFIG_APRS_RX && CONFIG_NAVIGATE
+	// The APRS map: its own row under Stations heard. The heard map on the radio; 3 and 1 step through the stations
+	// that sent a position and put the map on each, its callsign by the crosshair
+	{ "A APRS map: its row is under Stations heard", "ok 6 8", "up up up " APRS_WX_UP, "focus=APRS_map", 3 + APRS_WX_N,
+	  false },
+	{ "A APRS map: the heard map, on the radio", "ok 6 8 up up up " APRS_WX_UP, "ok", "screen=nav shows=Heard hides=5_center",
+	  1, false },
+	{ "A APRS map: 3 puts it on the next station heard", "ok 6 8 up up up " APRS_WX_UP "ok", "3",
+	  "screen=nav shows=Heard shows=Q4WABC-15 shows=5_center", 1, false },
+	{ "A APRS map: 1 the one before, round to the same", "ok 6 8 up up up " APRS_WX_UP "ok 3", "1",
+	  "screen=nav shows=Q4WABC-15 shows=5_center", 1, false },
+	{ "A APRS map: 5 back on the radio", "ok 6 8 up up up " APRS_WX_UP "ok 3", "5", "screen=nav shows=Heard hides=5_center",
+	  1, false },
+	{ "A APRS map: OK goes to the station picked", "ok 6 8 up up up " APRS_WX_UP "ok 3", "ok",
+	  "screen=nav toast=Going_to_Q4WABC-15", 1, false },
+	{ "A APRS map: Back to the APRS page", "ok 6 8 up up up " APRS_WX_UP "ok 3", "back", "screen=aprs focus=APRS_map", 1,
+	  false },
+	{ "A APRS map: no station with a position", "ok 6 8 up up up " APRS_WX_UP "ok aprs:stationnopos", "3",
+	  "screen=nav toast=No_station_has_sent_a_position", 1, false },
+#endif
+#if CONFIG_TROPO_LINK
+	// The link's channel tuned like a VFO: its entry open and nothing typed, Up and Down step it 12.5 kHz, set as
+	// they go; a long OK puts it back on the default. A digit types as before
+	{ "A Tropo link: its entry shows the channel, on the default", "ok 6 8 up up ok", "3",
+	  "shows=<432.650> shows=Default._Knob_tunes,_0-9", 1, false },
+	{ "A Tropo link: Up tunes its channel a step", "ok 6 8 up up ok 3", "up", "aprs_link_hz=432662500 shows=<432.6625>", 1,
+	  false },
+	{ "A Tropo link: Down tunes it back and on", "ok 6 8 up up ok 3 up", "down down", "aprs_link_hz=432637500", 2, false },
+	{ "A Tropo link: off the default, the hint says how to get back", "ok 6 8 up up ok 3", "up up",
+	  "aprs_link_hz=432675000 shows=Hold_OK:_default_432.650", 2, false },
+	{ "A Tropo link: a long OK is the default again", "ok 6 8 up up ok 3 up up", "long:ok",
+	  "aprs_link_hz=432650000 toast=Link_channel:_the_default", 1, false },
+	{ "A Tropo link: a digit still types", "ok 6 8 up up ok 3 up", "4 3 3 5 0 0 ok", "aprs_link_hz=433500000 shows=433.500",
+	  7, false },
 #endif
 	// SSID: the last row (set once); OK steps up and wraps, a long OK steps back
 	{ "A SSID shows the default", "ok 6 8", "up", "focus=SSID shows=7 aprs_ssid=7", 1, false },
@@ -1528,41 +1572,42 @@ static const flow_t flows[] = {
 	{ "A weather off after it", "ok 6 8 " TO_WX, "ok ok", "aprs_wx=1 shows=Off", 2, false },
 	{ "A weather wraps to the beacon", "ok 6 8 " TO_WX " ok ok", "ok", "aprs_wx=0 shows=In_beacon", 1, false },
 #endif
-	{ "A stations heard", "", "ok 6 8 up up up " APRS_WX_UP "ok", "screen=aprs-heard count=2", 7 + APRS_WX_N, false },
-	{ "A station message survives a newer packet", "ok 6 8 up up up " APRS_WX_UP "ok ok aprs:reorder", "ok",
+	{ "A stations heard", "", "ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok", "screen=aprs-heard count=2", 7 + APRS_MAP_N + APRS_WX_N, false },
+	{ "A station message survives a newer packet", "ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok aprs:reorder", "ok",
 	  "screen=compose shows=Q4WABC-15", 1, false },
-	{ "A station opens its Message action", "ok 6 8 up up up " APRS_WX_UP "ok", "ok", "screen=aprs-station shows=Message", 1,
+	{ "A station opens its Message action", "ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok", "ok", "screen=aprs-station shows=Message", 1,
 	  false },
-	{ "A station Message fills its callsign", "ok 6 8 up up up " APRS_WX_UP "ok ok", "ok", "screen=compose shows=Q4WABC-15",
+	{ "A station Message fills its callsign", "ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok", "ok", "screen=compose shows=Q4WABC-15",
 	  1, false },
 #if CONFIG_NAVIGATE
 	// Show on map: on a station's page under Message, never straight from the list; the navigation map over the page,
 	// moved to the station, its callsign by the crosshair; Back to the page; OK goes to it, a long OK marks it, both by
 	// its callsign; 5 puts the map back on the radio. A station heard without a position has no such row
-	{ "A station: the list opens its page, not the map", "ok 6 8 up up up " APRS_WX_UP "ok", "ok",
+	{ "A station: the list opens its page, not the map", "ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok", "ok",
 	  "screen=aprs-station focus=Message shows=Show_on_map", 1, false },
-	{ "A station Show on map under Message", "ok 6 8 up up up " APRS_WX_UP "ok ok", "down",
+	{ "A station Show on map under Message", "ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok", "down",
 	  "screen=aprs-station focus=Show_on_map", 1, false },
-	{ "A station Show on map: the heard map on it", "ok 6 8 up up up " APRS_WX_UP "ok ok down", "ok",
+	{ "A station Show on map: the heard map on it", "ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok down", "ok",
 	  "screen=nav shows=Heard shows=Q4WABC-15 shows=5_center", 1, false },
-	{ "A station's map: Back to its page", "ok 6 8 up up up " APRS_WX_UP "ok ok down ok", "back",
+	{ "A station's map: Back to its page", "ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok down ok", "back",
 	  "screen=aprs-station focus=Show_on_map", 1, false },
-	{ "A station's map: OK goes to it", "ok 6 8 up up up " APRS_WX_UP "ok ok down ok", "ok",
+	{ "A station's map: OK goes to it", "ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok down ok", "ok",
 	  "screen=nav navtarget=Q4WABC-15 toast=Going_to_Q4WABC-15", 1, false },
-	{ "A station's map: a long OK marks it", "ok 6 8 up up up " APRS_WX_UP "ok ok down ok", "long:ok",
+	{ "A station's map: a long OK marks it", "ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok down ok", "long:ok",
 	  "screen=nav navwpts=9 toast=Marked_Q4WABC-15", 1, false },
-	{ "A station's map: moved off it, its name goes", "ok 6 8 up up up " APRS_WX_UP "ok ok down ok", "6",
-	  "screen=nav hides=Q4WABC-15 shows=5_center", 1, false },
-	{ "A station's map: 5 back on the radio, still the heard map", "ok 6 8 up up up " APRS_WX_UP "ok ok down ok", "5",
+	// (the callsign may still show: beside the station itself, where the map has it)
+	{ "A station's map: moved off it, the crosshair is the map's", "ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok down ok",
+	  "6", "screen=nav shows=5_center", 1, false },
+	{ "A station's map: 5 back on the radio, still the heard map", "ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok down ok", "5",
 	  "screen=nav shows=Heard hides=Q4WABC-15 hides=5_center", 1, false },
 	// The navigation map after a heard map: as it was, here moved east (6), not on the station heard; the reminder
 	// that it is off the radio, as for any map left moved
-	{ "The navigation map after a heard map: as it was", "ok 6 9 6 back 8 up up up " APRS_WX_UP
+	{ "The navigation map after a heard map: as it was", "ok 6 9 6 back 8 up up up " APRS_MAP_UP APRS_WX_UP
 	  "ok ok down ok back back back back", "9", "screen=nav shows=250_m toast=5_to_recenter hides=Heard "
 	  "hides=Q4WABC-15", 1, false },
-	{ "The navigation map after a heard map: on the radio", "ok 6 8 up up up " APRS_WX_UP
+	{ "The navigation map after a heard map: on the radio", "ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP
 	  "ok ok down ok back back back back", "9", "screen=nav hides=5_center hides=Heard hides=Q4WABC-15", 1, false },
-	{ "A station without a position: no Show on map", "ok 6 8 up up up " APRS_WX_UP "ok down", "ok",
+	{ "A station without a position: no Show on map", "ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok down", "ok",
 	  "screen=aprs-station hides=Show_on_map", 1, false },
 #endif
 	{ "A new APRS message appears independently of DMR format", "", "ok 2", "shows=New_APRS_message", 2, false },
@@ -2745,7 +2790,7 @@ static void heard_checks(void)
 	for (int g = 0; g < sim_geom_count; g++) {
 		for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
 			sim_reset(&sim_geoms[g], SIM_MAP_K);
-			snprintf(buf, sizeof buf, "%sok 6 8 up up up " APRS_WX_UP "ok expect:screen=aprs-heard expect:shows=Q4WABC-15 "
+			snprintf(buf, sizeof buf, "%sok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok expect:screen=aprs-heard expect:shows=Q4WABC-15 "
 				 "expect:shows=QJ4XYZ expect:%s=14.5_km_NE", cases[i].setup,
 				 cases[i].range ? "shows" : "hides");
 			if (!sim_run(buf, err, sizeof err)) {
@@ -2757,7 +2802,7 @@ static void heard_checks(void)
 	// Packets without a position since the last one: the row's age is the position's (10 min), not the last
 	// packet's (1 min), so it says how old the range is
 	sim_reset(&sim_geoms[0], SIM_MAP_K);
-	if (!sim_run("wait:600000 ok 6 8 up up up " APRS_WX_UP "ok expect:shows=14.5_km_NE expect:shows=10m expect:hides=1m", err,
+	if (!sim_run("wait:600000 ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok expect:shows=14.5_km_NE expect:shows=10m expect:hides=1m", err,
 		     sizeof err)) {
 		printf("FAIL stations heard position age [%s]: %s\n", sim_geoms[0].name, err);
 		fails++;
@@ -2765,7 +2810,7 @@ static void heard_checks(void)
 	// BVA on the row's width: a display too narrow for the call, the range and the age gives up the range, never
 	// the call (96 px: under 20 cells, the call and the range alone are 20)
 	sim_reset(sim_geom_find("96x64m"), SIM_MAP_K);
-	if (!sim_run("ok 6 8 up up up " APRS_WX_UP "ok expect:screen=aprs-heard expect:shows=Q4WABC-15 expect:hides=km", err, sizeof err)) {
+	if (!sim_run("ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok expect:screen=aprs-heard expect:shows=Q4WABC-15 expect:hides=km", err, sizeof err)) {
 		printf("FAIL stations heard narrow [96x64m]: %s\n", err);
 		fails++;
 	}
@@ -2775,35 +2820,35 @@ static void heard_checks(void)
 static void station_checks(void)
 {
 	static const struct { const char *name, *script; } cases[] = {
-		{ "position", "wait:600000 ok 6 8 up up up " APRS_WX_UP "ok ok expect:screen=aprs-station expect:count=11 "
+		{ "position", "wait:600000 ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok expect:screen=aprs-station expect:count=11 "
 		  "down expect:focus=Show_on_map down expect:shows=14.5_km_NE down expect:shows=1m down expect:shows=Direct "
 		  "down expect:shows=10m down expect:shows=19_km/h down expect:shows=40 "
 		  "down expect:shows=/> down expect:shows=On_the_road down expect:focus=Packets expect:shows=3 "
 		  "ok expect:screen=aprs-station" },
-		{ "no local position", "aprs:nopos ok 6 8 up up up " APRS_WX_UP "ok ok expect:count=9 down expect:focus=Show_on_map "
+		{ "no local position", "aprs:nopos ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok expect:count=9 down expect:focus=Show_on_map "
 		  "down expect:shows=Heard" },
-		{ "no speed", "aprs:nospeed ok 6 8 up up up " APRS_WX_UP "ok ok expect:count=8 down down down down down "
+		{ "no speed", "aprs:nospeed ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok expect:count=8 down down down down down "
 		  "expect:shows=/>" },
-		{ "no station position", "ok 6 8 up up up " APRS_WX_UP "ok down ok expect:count=5 down down "
+		{ "no station position", "ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok down ok expect:count=5 down down "
 		  "expect:shows=Via_digipeater down expect:shows=At_home down expect:shows=Packets" },
-		{ "speed unknown", "aprs:speedunknown ok 6 8 up up up " APRS_WX_UP "ok ok expect:count=9 "
+		{ "speed unknown", "aprs:speedunknown ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok expect:count=9 "
 		  "down down down down down expect:focus=Course expect:shows=40 expect:hides=Speed" },
-		{ "course unknown", "aprs:courseunknown ok 6 8 up up up " APRS_WX_UP "ok ok expect:count=9 "
+		{ "course unknown", "aprs:courseunknown ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok expect:count=9 "
 		  "down down down down down expect:focus=Speed expect:shows=19_km/h down expect:focus=Symbol" },
-		{ "known zero motion", "aprs:zero ok 6 8 up up up " APRS_WX_UP "ok ok expect:count=10 "
+		{ "known zero motion", "aprs:zero ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok expect:count=10 "
 		  "down down down down down expect:focus=Speed expect:shows=0_km/h down expect:focus=Course expect:shows=0" },
-		{ "equal ages", "wait:600000 aprs:sameage ok 6 8 up up up " APRS_WX_UP "ok ok expect:count=10 "
+		{ "equal ages", "wait:600000 aprs:sameage ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok expect:count=10 "
 		  "down down down expect:focus=Heard expect:shows=1m down expect:focus=Direct down expect:focus=Speed" },
-		{ "position lost while open", "wait:600000 ok 6 8 up up up " APRS_WX_UP "ok ok aprs:stationnopos down "
+		{ "position lost while open", "wait:600000 ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok aprs:stationnopos down "
 		  "expect:count=6 expect:shows=Q4WABC-15 expect:focus=Heard expect:hides=km "
 		  "down expect:focus=Direct down expect:focus=Symbol" },
-		{ "empty text and symbol", "aprs:emptytext ok 6 8 up up up " APRS_WX_UP "ok ok expect:count=8 "
+		{ "empty text and symbol", "aprs:emptytext ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok expect:count=8 "
 		  "up expect:focus=Packets up expect:focus=Course" },
-		{ "retained text", "aprs:longtext ok 6 8 up up up " APRS_WX_UP "ok ok up up "
+		{ "retained text", "aprs:longtext ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok up up "
 		  "expect:focus=12345678901234567890123" },
-		{ "reordered detail", "ok 6 8 up up up " APRS_WX_UP "ok ok aprs:reorder down expect:count=10 "
+		{ "reordered detail", "ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok aprs:reorder down expect:count=10 "
 		  "expect:shows=Q4WABC-15 expect:shows=14.5_km_NE up ok expect:screen=compose expect:shows=Q4WABC-15" },
-		{ "evicted", "ok 6 8 up up up " APRS_WX_UP "ok ok aprs:evict down expect:count=2 expect:shows=No_longer_in_list "
+		{ "evicted", "ok 6 8 up up up " APRS_MAP_UP APRS_WX_UP "ok ok aprs:evict down expect:count=2 expect:shows=No_longer_in_list "
 		  "up ok expect:screen=compose expect:shows=Q4WABC-15" },
 	};
 	char err[300];

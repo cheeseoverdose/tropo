@@ -465,7 +465,8 @@ position's, `pos_ms`, else the last packet's. An object's or item's position is 
 station's position is dropped at 24 h, `STATION_POS_MS`, so its age never wraps), Mute APRS audio (section 5),
 Send weather (`CONFIG_WEATHER`: Off, In beacon, WX station; OK steps to the next and wraps; [weather.md](weather.md) 4),
 Tropo link (`CONFIG_TROPO_LINK`: On, Off; dimmed without the board's PCM path; with it on the Frequency row is
-the link's channel and OK there opens the frequency entry for it; [tropo-link.md](tropo-link.md) 4).
+the link's channel and OK there opens the frequency entry for it, where the knob, Up and Down tune it and a long OK
+sets its default; [tropo-link.md](tropo-link.md) 4).
 On a radio without `board.afsk`, Power, Path, Send weather and SSID are dimmed, and so is Frequency unless the build
 receives APRS. SSID (the last row, so the rows above keep their digits): 0-15, OK steps up and wraps 15 to 0, a long OK steps
 down.
@@ -486,7 +487,9 @@ not its row index, and resolves the current station through `ui_svc_aprs_station
 can reorder the heard list without changing the open station or Message recipient. Message is the first row and
 opens the composer with that callsign. With `CONFIG_NAVIGATE`, Show on map follows when the station has a position:
 it opens the heard map over this screen (the only map with the stations heard), moved to the station's position with
-its callsign by the crosshair ([navigate.md](navigate.md) 5); Back returns here. Selecting the station never opens the map by itself. The remaining
+its callsign by the crosshair ([navigate.md](navigate.md) 5); Back returns here. Selecting the station never opens the map by itself. The
+APRS page's own APRS map row (with `CONFIG_APRS_AFSK`, `CONFIG_APRS_RX` and `CONFIG_NAVIGATE`, under Stations heard;
+its value the stations that sent a position) opens that map on the radio, where 3 and 1 step through the stations. The remaining
 rows show distance and compass direction when both positions
 exist, heard age, Direct or Via digipeater, position age when different from heard age, speed in km/h and course
 when the retained position has them, symbol table and code, the retained comment/status text, and packet count.

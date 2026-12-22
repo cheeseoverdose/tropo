@@ -915,6 +915,26 @@ msgid "  Sent "
 msgstr "  已发 "
 
 #: core/ui/ui_aprs.c
+msgctxt "APRS_TOAST_BAND_EDGE"
+msgid "The band's edge"
+msgstr ""
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_TOAST_LINK_DEFAULT"
+msgid "Link channel: the default"
+msgstr ""
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_HINT_TUNING"
+msgid "Default. Knob tunes, 0-9"
+msgstr ""
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_HINT_TUNING_MOVED"
+msgid "Hold OK: default "
+msgstr ""
+
+#: core/ui/ui_aprs.c
 msgctxt "APRS_HINT_TYPING"
 msgid "0-9 type  OK set  Back"
 msgstr "0-9 输入  OK 设定  返回"
@@ -983,6 +1003,11 @@ msgstr "APRS静音"
 msgctxt "APRS_LABEL_SEND_WEATHER"
 msgid "Send weather"
 msgstr "发送天候"
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_ROW_APRS_MAP"
+msgid "APRS map"
+msgstr ""
 
 #: core/ui/ui_aprs.c
 msgctxt "APRS_LABEL_NMEA_ON_USB"
@@ -5033,6 +5058,11 @@ msgstr "前往 "
 msgctxt "NAV_TOAST_GOING_POINT"
 msgid "Going to the map point"
 msgstr "前往选点"
+
+#: core/ui/ui_navigate.c
+msgctxt "APRS_TOAST_NO_POSITIONS"
+msgid "No station has sent a position"
+msgstr ""
 
 #: core/ui/ui_navigate.c
 msgctxt "NAV_ROW_RECORD_TRACKS"

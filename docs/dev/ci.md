@@ -106,8 +106,8 @@ write permission restores a cache. The toolchains are downloaded and checked aga
 ([Toolchains](#toolchains)). The one cache is the nightly run's `nightly-ok-*` marker, in a job with a read-only token
 that builds nothing and only decides whether the night's matrix runs.
 
-Every action is pinned to a commit, with its release in a comment. Dependabot (`.github/dependabot.yml`) proposes
-newer commits monthly, as pull requests for the owner's review. Use `actions/*` only, pinned the same way: the
+Every action is pinned to a commit, with its release in a comment. This repository has no Dependabot configuration
+(RadioFoundry's proposes newer commits monthly): the owner moves the pins. Use `actions/*` only, pinned the same way: the
 repository's Actions settings allow GitHub's own actions and require full-length commit SHAs.
 
 None of `main`'s workflows runs on a branch's pushes, but a branch that gives its own copy of a workflow a `push`

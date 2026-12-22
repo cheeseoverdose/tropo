@@ -108,6 +108,7 @@ void ui_navigate_reset(void);	// at ui_app_init: the nearly full alert can come 
 // The map open over the screen on top, moved to a place another screen shows (a station heard: ui_aprs.c), its name
 // by the crosshair (docs/spec/navigate.md 5)
 void ui_navigate_show(int32_t lat, int32_t lon, const char *name);
+void ui_navigate_show_heard(void);	// the APRS map: the heard map on the radio, the stations heard round it
 #endif
 #if CONFIG_NAVIGATE && CONFIG_CHANNEL_EDIT
 // The name editor (SCR_TEXT, ui_menus.c) on target (max characters); done runs once the text is kept: a waypoint's or

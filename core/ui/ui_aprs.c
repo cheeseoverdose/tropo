@@ -45,7 +45,7 @@ WEAK bool ui_svc_aprs_range(const aprs_station_t *s, uint32_t *m, uint16_t *deg)
 WEAK bool ui_svc_aprs_packet(void) { return false; }
 
 enum { AP_SEND, AP_AUTO, AP_FREQ, AP_POWER, AP_PATH, AP_SSID, AP_INTERVAL, AP_SMART, AP_VIA, AP_KISS, AP_HEARD, AP_MUTE,
-       AP_WX, AP_LINK, AP_COUNT };
+       AP_WX, AP_LINK, AP_MAP, AP_COUNT };
 
 // The rows this build shows, in order: the packet rows (SSID too) only with the AX.25 backend (CONFIG_APRS_AFSK),
 // "Send via" only when there is a choice (both backends built)
@@ -61,6 +61,9 @@ static const uint8_t rows[] = {
 	AP_KISS,
 #if CONFIG_APRS_AFSK
 	AP_HEARD,
+#endif
+#if CONFIG_APRS_AFSK && CONFIG_APRS_RX && CONFIG_NAVIGATE
+	AP_MAP,		// beside Stations heard: the map with them on it
 #endif
 #if CONFIG_APRS_RX
 	AP_MUTE,	// after Stations heard: the rows above keep their digits
@@ -137,6 +140,7 @@ static const char *aprs_body(void)
 		sb_str(&b, v.call[0] != '\0' ? v.call : TR(APRS_BODY_NO_CALLSIGN, "No callsign"));
 		sb_str(&b, TR(APRS_BODY_ON, " on "));
 		sb_freq(&b, v.freq_hz);
+
 		if (v.rf_active) {
 			sb_str(&b, TR(APRS_BODY_SENDING, " (sending)"));
 		}
@@ -210,10 +214,55 @@ static void freq_done(void)
 	ui_svc_aprs_set_cfg(&c);
 }
 
+// The link's channel tuned like a VFO: while its entry is open and nothing is typed, the knob and Up / Down step it
+// 12.5 kHz at a time, set as they go, and a long OK puts it back on the band plan's own (APRS_LINK_HZ_DEFAULT)
+#define LINK_STEP_HZ	12500
+static void link_tune(int steps)
+{
+	aprs_cfg_t c;
+	ui_svc_aprs_cfg(&c);
+	uint32_t hz = (uint32_t)((int32_t)c.link_hz + steps * LINK_STEP_HZ);
+	if (!board_in_band(hz, false)) {
+		ui_toast(TR(APRS_TOAST_BAND_EDGE, "The band's edge"));
+		return;
+	}
+	c.link_hz = hz;
+	ui_svc_aprs_set_cfg(&c);
+	ui_dirty();
+}
+
+static bool link_tuning(void)
+{
+	aprs_cfg_t c;
+	ui_svc_aprs_cfg(&c);
+	return freq_typing && freq_len == 0 && c.link;
+}
+
 static bool aprs_key(const input_event_t *ev)
 {
 	if (!freq_typing) {
 		return false;
+	}
+	if (link_tuning()) {
+		bool step = ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_REPEAT;
+		if (ev->action == ACT_ENC_STEP && ev->value != 0) {
+			link_tune(ev->value > 0 ? 1 : -1);
+			return true;
+		}
+		if (step && (ev->action == ACT_NAV_UP || ev->action == ACT_NAV_DOWN)) {
+			link_tune(ev->action == ACT_NAV_UP ? 1 : -1);
+			return true;
+		}
+		if (ev->action == ACT_SELECT && ev->gesture == GESTURE_LONG) {
+			aprs_cfg_t c;
+			ui_svc_aprs_cfg(&c);
+			c.link_hz = APRS_LINK_HZ_DEFAULT;
+			ui_svc_aprs_set_cfg(&c);
+			freq_typing = false;
+			ui_toast(TR(APRS_TOAST_LINK_DEFAULT, "Link channel: the default"));
+			ui_dirty();
+			return true;
+		}
 	}
 	bool press = ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG;
 	bool digit = ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9;
@@ -248,6 +297,21 @@ static void aprs_enter(void)
 
 static const char *aprs_hint(void)
 {
+	if (link_tuning()) {
+		// The link's channel, its entry open: on the band plan's own (every radio on the link has to match), or how
+		// to get back to it
+		static char moved[40];
+		aprs_cfg_t c;
+		sbuf_t b;
+		ui_svc_aprs_cfg(&c);
+		if (c.link_hz == APRS_LINK_HZ_DEFAULT) {
+			return TR(APRS_HINT_TUNING, "Default. Knob tunes, 0-9");
+		}
+		sb_init(&b, moved, sizeof moved);
+		sb_str(&b, TR(APRS_HINT_TUNING_MOVED, "Hold OK: default "));
+		sb_freq(&b, APRS_LINK_HZ_DEFAULT);
+		return moved;
+	}
 	return freq_typing ? TR(APRS_HINT_TYPING, "0-9 type  OK set  Back") : TR(HINT_0_9_PICK_BACK, "0-9 pick  Back");
 }
 
@@ -270,7 +334,7 @@ static void aprs_item(uint16_t i, ui_item_t *it)
 		TRN(APRS_LABEL_SMARTBEACONING, "SmartBeaconing"), TRN(APRS_LABEL_SEND_VIA, "Send via"),
 		TRN(APRS_LABEL_KISS_ON_USB, "KISS on USB"), TRN(APRS_ROW_STATIONS_HEARD, "Stations heard"),
 		TRN(APRS_LABEL_MUTE, "Mute APRS audio"), TRN(APRS_LABEL_SEND_WEATHER, "Send weather"),
-		TRX(APRS_LABEL_TROPO_LINK, "Tropo link") };
+		TRX(APRS_LABEL_TROPO_LINK, "Tropo link"), TRN(APRS_ROW_APRS_MAP, "APRS map") };
 	aprs_view_t v;
 	aprs_cfg_t c;
 	bool built = ui_svc_aprs_view(&v);
@@ -299,6 +363,11 @@ static void aprs_item(uint16_t i, ui_item_t *it)
 	case AP_FREQ:
 		if (board.afsk == NULL && !CONFIG_APRS_RX) {
 			it->flags |= UI_ITEM_DIM;	// no APRS on RF here
+		} else if (freq_typing && freq_len == 0 && c.link) {
+			// The link's channel with its entry open and nothing typed: the knob tunes it
+			sb_chr(&b, '<');
+			sb_freq(&b, c.link_hz);
+			sb_chr(&b, '>');
 		} else if (freq_typing) {
 			// What has been typed so far: "145.57_"
 			for (uint8_t k = 0; k < freq_len; k++) {
@@ -365,6 +434,18 @@ static void aprs_item(uint16_t i, ui_item_t *it)
 			sb_str(&b, c.link ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
 		}
 		break;
+	case AP_MAP: {
+		// how many of the stations heard the map can show
+		uint8_t n = 0, all = ui_svc_aprs_station_count();
+		aprs_station_t s;
+		for (uint8_t k = 0; k < all; k++) {
+			if (ui_svc_aprs_station(k, &s) && s.has_pos) {
+				n++;
+			}
+		}
+		sb_u32(&b, n, 1);
+		break;
+	}
 	default: break;
 	}
 }
@@ -440,6 +521,11 @@ static void aprs_select(uint16_t i, bool hold)
 			ui_push(SCR_APRS_HEARD, 0);
 		}
 		return;
+#if CONFIG_NAVIGATE
+	case AP_MAP:
+		ui_navigate_show_heard();	// the heard map on the radio, the stations heard round it
+		return;
+#endif
 	case AP_LINK:
 		if (!link_send()) {
 			return;
