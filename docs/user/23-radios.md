@@ -495,13 +495,14 @@ cut. APRS receive hears the radio with the squelch shut too: what the speaker mi
 - Left out of the Tropo image to tidy the menus: the **Zones** list, and with it the zone editor and zone
   sharing (`CONFIG_ZONE_LIST`), and DMR repeater **roaming** (`CONFIG_DMR_ROAMING`). The main menu is 1 Contacts,
   2 Messages, 3 Recent, 4 Weather, 5 Channels, 6 Tools, 7 Settings, 8 Navigation. Tools is 1 Scan,
-  2 Position, 3 SSTV, 5 Single-freq repeater, 7 Diagnostics, 8 APRS, 9 Navigation. Zones stay in the codeplug: **Left**
+  2 Position, 3 SSTV, 5 Single-freq repeater, 7 Diagnostics, 8 APRS, 9 Navigation, 0 Satellite. Zones stay in the
+  codeplug: **Left**
   and **Right** on Home step them, Find goes to one by name, Channels' **#** goes to any channel in one, and the Codeplug
   Editor sets them up. The VFO opens from a frequency typed on Home (Find's **Tune VFO to** row) or **\***, **4** (To
   VFO), and **Left** or **Right** leaves it. Single-frequency repeater stays.
 - Left out of the Tropo image, to make room for navigation and the map: DMR Tier III
   trunking, hotspot mode with split duplex (Tools has no Hotspot row and Settings >
-  Connections no **Hotspot allowed**), the satellite predictor, and the services on the network over the programming
+  Connections no **Hotspot allowed**), and the services on the network over the programming
   cable: the front panel page, rigctld, KISS, APRS-IS, mDNS, TFTP, SNMP and the control station. The network itself is
   in: a computer running pppd on the cable reaches other radios over DMR data
   ([PPP](15-usb-network.md#network-over-the-programming-cable-ppp)), and the status line shows IP while it runs. The

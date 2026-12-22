@@ -349,11 +349,13 @@ jobs:
           PY
           # The tools the Pi runs: the fast codeplug protocol and the classic one, the debug link, stub entry for an
           # update with no keys, Baofeng's update mode and the codec merge for a recovery, the contour map's loader
-          # (topo_write.py, with iddb_read.py for the DMR ID database it leaves room for), and the board registry they
+          # (topo_write.py, with iddb_read.py for the DMR ID database it leaves room for), the satellite inventory's
+          # installer (satellite_tle.py: orbital elements and frequency profiles), and the board registry they
           # share. RadioFoundry's MIT license and authors go with them
           tar --exclude=__pycache__ --exclude='*.pyc' -czf "rel/pi-tools-$sha.tar.gz" LICENSE AUTHORS \
             tools/cps_client.py tools/cps_fast.py tools/rfoundry_debug.py tools/serial_loader.py \
-            tools/hrc7000_codec.py tools/topo_write.py tools/iddb_read.py tools/rfoundry/rfoundry stub/stubtool.py
+            tools/hrc7000_codec.py tools/topo_write.py tools/iddb_read.py tools/satellite_tle.py \
+            tools/rfoundry/rfoundry stub/stubtool.py
 
       - name: The Codeplug Editor, as the web site builds it
         run: |

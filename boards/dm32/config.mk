@@ -83,12 +83,13 @@ CONFIG_ZONE_LIST ?= n
 # Tropo: no DMR repeater roaming (Tools > Roaming goes with it). Single-frequency repeater (SFR) stays, for
 # DMR where there are no repeaters
 CONFIG_DMR_ROAMING ?= n
-# Tropo: off for navigation's room: DMR Tier III trunking, the hotspot with split duplex (its Tools row and its
-# Settings row go with it), and the satellite predictor. CPS, the debug link, the iGate and SFR stay, and P25 with its
-# trunking and NXDN
+# Tropo: off for navigation's room: DMR Tier III trunking and the hotspot with split duplex (its Tools row and its
+# Settings row go with it). CPS, the debug link, the iGate and SFR stay, and P25 with its trunking and NXDN.
+# Satellite tracking (Tools > Satellite, docs/spec/satellite.md) is on, as config/features.mk has it by default: it
+# takes about 35 KB of the code space, which leaves about 18 KB, and about 0.6 KB of the RTOS heap while the radio
+# runs (freertos_board.h). The Raspberry Pi on the cable loads its orbital elements and frequency profiles
 CONFIG_DMR_TRUNK ?= n
 CONFIG_HOTSPOT ?= n
-CONFIG_SATELLITE_TLE ?= n
 # Tropo: IPv4 over PPP on the programming cable (docs/spec/ppp.md) into the IP gateway, so a computer on the
 # cable reaches other radios over DMR data. The services that run on the link stay off for the code space: TCP (with
 # HTTP and web control, rigctld, KISS and APRS-IS on it), mDNS, TFTP, SNMP and the control station
@@ -108,7 +109,7 @@ BOARD_UNSUPPORTED += NAND_STORAGE	# the data flash is SPI NOR, GD25Q128 class (d
 MAXIMAL_SKIP := LANG_ZH LANG_DEFAULT_ZH LANG_IT LANG_DEFAULT_IT LANG_FR LANG_DEFAULT_FR LANG_ES LANG_DEFAULT_ES
 # and the switches turned off above, with what follows them
 MAXIMAL_SKIP += DMR_TRUNK DMR_TRUNK_TX DMR_TRUNK_SUPL DMR_TRUNK_GW HOTSPOT \
-	HOTSPOT_SPLIT SATELLITE_TLE NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_WEBCTL NET_RIGCTL \
+	HOTSPOT_SPLIT NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_WEBCTL NET_RIGCTL \
 	NET_APRSIS MDNS TFTP TFTP_IDDB DMR_CONTROL_STATION SNMP \
 	ZONE_LIST ZONE_EDIT ZONE_SHARE DMR_ROAMING
 # What the hardware can do but this radio's driver or glue doesn't yet (docs/build-config.md, "Unsupported, not

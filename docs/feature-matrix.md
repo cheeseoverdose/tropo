@@ -90,7 +90,7 @@ is `tools/bringup.py list --radio <id>`.
 | `signaling_tones` | not recorded | not recorded | not recorded | not recorded | off | not recorded | not recorded | not recorded |
 | `vibrate` | off | ✕ | not recorded | ✕ | ✕ | ✕ | ✕ | ✕ |
 | `gps` | pass (seed) | not recorded | ✕ | not recorded | not recorded | not recorded | not recorded | ✕ |
-| `satellite_tle` | off | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded |
+| `satellite_tle` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded |
 | `gps_icon` | not recorded | not recorded | ✕ | not recorded | not recorded | not recorded | not recorded | ✕ |
 | `position` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run |
 | `dmr_data_rx` | not recorded | pass (seed) | pass (seed) | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run |
@@ -184,6 +184,8 @@ is `tools/bringup.py list --radio <id>`.
 | `host_voice` | not recorded | off | off | off | off | off | off | off |
 | `host_dgram` | not recorded | off | off | off | off | off | off | off |
 | `tropo_link` | not recorded | off | off | off | off | off | off | off |
+| `weather` | not recorded | off | off | off | off | off | off | off |
+| `dstar` | off | off | off | off | off | off | off | off |
 <!-- end generated -->
 
 What the records don't hold yet: limits and known problems from the bring-up pages.
@@ -314,7 +316,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `APRS_RX` | ● | ● | ● | … | … | ● | ● | ● |
 | `APRS_IGATE` | ● | ○ | ● | … | … | ○ | ● | ● |
 | `GPS_SKY` | ● | ● | ✕ | ● | ● | ● | ● | ✕ |
-| `SATELLITE_TLE` | ○ | ● | ● | ● | ● | ● | ● | ● |
+| `SATELLITE_TLE` | ● | ● | ● | ● | ● | ● | ● | ● |
 | `NAVIGATE` | ● | ● | ○ | ● | ● | ● | ● | ○ |
 | `NAV_BASEMAP` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `NAV_NZ` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
@@ -521,11 +523,11 @@ and the hotspot off. Until every codec window moved into sector 11 it was 475,13
 
 The DM-32UV has 880 KB of code space, so RAM limits it: 165,612 bytes above the stock codec's RAM window and 27,868
 below it (RAM_LO). Its network is PPP on the programming cable (`NET_PPP`), with the IP gateway and every service,
-`TCP_CONNS=3`. Tropo keeps PPP and the gateway but leaves the services on them off, with DMR trunking, the
-hotspot and the satellite predictor, to make room for navigation and its map, and leaves them out of
+`TCP_CONNS=3`. Tropo keeps PPP and the gateway but leaves the services on them off, with DMR trunking and the
+hotspot, to make room for navigation and its map, and leaves them out of
 the radio's maximal build too (`boards/dm32/config.mk`); the figures below are from before that. It sets the night2
 theme and its Home aside as well (`NIGHT2`, about 6.5 KB; the maximal build keeps them). Its default image leaves
-about 54 KB of the code space and 45 KB of RAM free (`tools/ci.sh` prints both). It fits because the state the core marks `RFOUNDRY_CPU_RAM` lives
+about 18 KB of the code space and 43 KB of RAM free with satellite tracking in (`tools/ci.sh` prints both). It fits because the state the core marks `RFOUNDRY_CPU_RAM` lives
 in RAM_LO ([hardware-dm32.md](spec/hardware-dm32.md) 17.1). Measured with csky-elf GCC 14 (bytes of the image, RAM
 of the linker's regions; the RTOS heap, 40 KB with every task stack, is inside the used part):
 
