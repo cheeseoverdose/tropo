@@ -98,6 +98,9 @@ typedef struct {
 #if CONFIG_SATELLITE_TLE
 void ui_menus_satellite_text(char *target, uint8_t line, void (*done)(void));
 void ui_satellite_passes_tick(void);
+#if CONFIG_SATELLITE_HOST_TRACK
+void ui_satellite_host_tick(void);	// tracking a computer on the cable asked for (satellite/host_track.h)
+#endif
 #endif
 #if CONFIG_NAVIGATE
 // Navigation (ui_navigate.c): a side key's Mark and Map, and once a pass for its toasts (a Mark written, a failure)
@@ -175,6 +178,9 @@ extern ui_target_t ui_target;		// the target of SCR_ACTIONS / SCR_COMPOSE
 const radio_view_t *ui_view(void);
 ui_frame_t *ui_frame(void);
 uint8_t ui_depth(void);
+#if CONFIG_SATELLITE_HOST_TRACK
+bool ui_on_stack(uint8_t scr);	// the screen is on the stack: on top, or under what was opened from it
+#endif
 void ui_push(uint8_t scr, uint16_t arg);
 void ui_pop(void);
 #if CONFIG_BACKLIGHT_TEST

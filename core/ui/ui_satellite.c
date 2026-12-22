@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 The Tropo Authors
 #include "config.h"
 #include <string.h>
 #include "ui_nav.h"
@@ -10,6 +11,9 @@
 #include "i18n.h"
 
 #if CONFIG_SATELLITE_TLE
+#if CONFIG_SATELLITE_HOST_TRACK
+#include "satellite/host_track.h"
+#endif
 #include "satellite/tracking.h"
 
 static uint8_t selected;
@@ -731,6 +735,61 @@ static void satellite_leave(void)
 	else if (satellite.tracking.tracking)
 		ui_toast(TR(SATELLITE_TOAST_STOPPED, "Tracking stopped"));
 }
+
+#if CONFIG_SATELLITE_HOST_TRACK
+// --- Tracking a computer on the cable asked for (satellite/host_track.h) ---
+// The debug link's task leaves the newest request here as one word (its count, start or stop, the record), and the
+// UI's tick takes it when it isn't the one it did last: neither task waits for the other, a request is never read
+// half written, and one that arrives while another is being done is done next. What follows is what picking a pass
+// does (the record selected, tracking started, this screen opened), so the radio shows what it follows and Back
+// ends it
+#define HOST_TRACK_START	0x80u
+#define HOST_TRACK_RECORD	0x7Fu
+static volatile uint16_t host_track_req;
+static uint16_t host_track_done;
+
+void satellite_host_track(bool enabled, uint8_t record_index)
+{
+	uint16_t count = (uint16_t)(((host_track_req >> 8) + 1u) & 0xFFu);
+	host_track_req = (uint16_t)(count << 8 | (enabled ? HOST_TRACK_START : 0u) | (record_index & HOST_TRACK_RECORD));
+}
+
+void ui_satellite_host_tick(void)
+{
+	uint16_t req = host_track_req;
+	if (req == host_track_done)
+		return;
+	host_track_done = req;
+	uint8_t index = (uint8_t)(req & HOST_TRACK_RECORD);
+	bool here = ui_frame()->scr == SCR_SATELLITE;
+	if ((req & HOST_TRACK_START) == 0u) {
+		if (here) {
+			ui_pop();	// its leave stops tracking, restores the channel and says so
+			return;
+		}
+		radio_satellite_view_t satellite = {0};
+		ui_svc_satellite_view(&satellite);
+		if (satellite.tracking.tracking)
+			(void)ui_svc_satellite_track(false, satellite.tracking.index);
+		return;
+	}
+	if (!ui_svc_satellite_track(true, index)) {
+		ui_toast(TR(SATELLITE_UNAVAILABLE_4, "Satellite unavailable"));
+		return;
+	}
+	if (here) {	// open already, on another satellite perhaps: the same screen follows this one
+		selected = index;
+		pass_record.catalog_id = 0u;
+		ui_dirty();
+		return;
+	}
+	// Open under its TLE editor: tracked, with the screens left as they are. The lines being typed still go to the
+	// satellite the editor was opened for, and the detail screen says "Other satellite" when it shows again
+	if (ui_on_stack(SCR_SATELLITE))
+		return;
+	ui_push(SCR_SATELLITE, index);
+}
+#endif
 
 const ui_scr_def_t ui_satellite_screen = {
 	.name = "satellite", .flags = SF_FIELD, .draw = satellite_draw, .key = satellite_key, .enter = satellite_enter,

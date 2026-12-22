@@ -197,7 +197,7 @@ The HR_C7000 copies its FM receive audio to the CPU (`modem-hrc7000.md` 8.5). AP
 ## 14. Satellite tracking
 
 Not yet run on this radio. Tools > Satellite (**0**) is RadioFoundry's tracker ([satellite.md](../spec/satellite.md)),
-built into the Tropo image again: 35 KB of code, which leaves about 18 KB of the code space
+built into the Tropo image again: 35 KB of code, which leaves about 17.5 KB of the code space
 (`tools/ci.sh` prints it). The inventory's three sectors are at 0x71B000 ([hardware-dm32.md](../spec/hardware-dm32.md)
 10.1). A computer on the cable loads up to ten satellites with their frequency profiles
 (`tools/satellite_tle.py install`, which `tests/host/satelliteClientTest.py` runs against the real store on a
@@ -213,6 +213,9 @@ simulated flash).
 | SO-50's detail screen, a long press of OK | 2 seconds of carrier with 74.4 Hz | the arm capability comes from the catalog ID, 27607 |
 | Back from the detail screen | the channel's own frequencies, mode, bandwidth and tones | tracking still shown: the restore waits for a transmission to end |
 | Tracking with the Tropo link, a packet or picture session, or a voice memo on at once | to be found out: each wants the receiver, so use one at a time until it is known | note what the radio does |
+| Tropo Pi, More > Satellites: a satellite the radio holds, **Tune the radio to it** ([satellite.md](../spec/satellite.md) 6.1) | within a second the satellite's detail screen opens on the radio and its frequencies are the profile's; the Pi's page names it and shows the same frequencies | the radio's `features=` has `SATELLITE_HOST_TRACK`; "Satellite unavailable" on the radio: it was scanning or a hotspot |
+| **Stop** on that page; then the same again and Back on the radio | each time the channel's own frequencies, mode and tones come back, and the page says the radio follows nothing | the page still names it: the core view's `satellite.tracking` |
+| The page's **Tune by itself**, outdoors with a fix, through one pass | the radio goes to the satellite within some seconds of its rise and back to its channel within half a minute of its set, with the page closed | nothing at the rise: the bridge's log (`journalctl -u tropo-bridge`), the NAV fix, the Pi's elements for it |
 
 ## NXDN Scrambler interoperability
 

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 The RadioFoundry Authors -->
+<!-- Copyright (c) 2026 The Tropo Authors -->
 
 # Satellite Tracking
 
@@ -284,6 +285,35 @@ matching records and preserve unselected satellites. Replacement installs make t
 inventory. A batch with duplicate IDs or any invalid record is rejected as a whole. Firmware without satellite support reports that
 capability as unavailable, and the PC tool must not attempt a raw flash fallback.
 
+### 6.1 Tracking from the cable
+
+A computer on the debug link can start and stop tracking of an installed satellite, as Tropo Pi's Satellites page
+does. This is Tropo's addition, behind `CONFIG_SATELLITE_HOST_TRACK` (on with `CONFIG_SATELLITE_TLE`; a build with
+it lists `SATELLITE_HOST_TRACK` in its `features=`): operation `TRACK=0x40` of command `0x26`, clear of the run
+`0..13` above so that a later RadioFoundry operation doesn't land on it. Its payload is enable `u8` (1 start, 0
+stop) and a catalog ID `u32` (not read for a stop); the reply is a status alone.
+
+| Answer | When |
+|---|---|
+| `OK` | the request was handed to the screens |
+| `BAD_ARG` | a payload that isn't 5 bytes, or an enable that isn't 0 or 1; and a build without the operation |
+| `UNAVAILABLE` | start: no installed record has that catalog ID (or the feature or its flash area is absent) |
+| `REFUSED` | start: the record has no frequency profile, or the inventory can't be read |
+
+The request goes to the screens (`core/satellite/host_track.h`), which take it on their next tick and do what
+selecting a pass does: select the record, start tracking and open the satellite's detail screen. If tracking can't
+start, the radio says "Satellite unavailable" and stays where it was. With the detail screen showing already, the
+same screen moves to the satellite asked for. With it open under its TLE editor, tracking starts and the screens
+stay as they are: the lines being typed still go to the satellite the editor was opened for. A stop closes the
+detail screen when it is the one showing (its leave stops tracking and restores the channel) and otherwise stops
+tracking directly. A newer request replaces one that is still waiting.
+
+`OK` means the request was handed over, not that tracking started: the host follows `satellite.tracking`,
+`satellite.index` (the record's place in the inventory, which `LIST` gives in the same order) and
+`satellite.status` in the `core` view, and the applied frequencies in the `channel` view. Everything in sections 3
+and 4 holds: the radio corrects for Doppler itself from its own position and clock, Back on the radio ends tracking
+as always, and nothing here starts a transmission.
+
 ## 7. Configuration and feature switch
 
 Satellite support is behind `CONFIG_SATELLITE_TLE` in `config/features.mk` and `core/config.h`. It is enabled by default
@@ -292,6 +322,9 @@ it off when the feature does not fit. Persistent inventory transfer also needs a
 in the board map. With the switch off, no satellite parser, propagator, pass service or tracking UI is included, and
 the normal build remains clean. The append-only settings record retains a single unused selection byte so its layout
 stays consistent across feature configurations.
+
+`CONFIG_SATELLITE_HOST_TRACK` adds tracking from the cable (6.1), about 0.4 KB: on wherever satellite support is,
+unless a board's `config.mk` turns it off.
 
 Persist the user's selected TLE index using RadioFoundry's settings interface. The nominal frequency pair comes from
 the persisted satellite frequency profile, not the current channel or VFO configuration. Treat TLE data as replaceable
@@ -313,6 +346,7 @@ Host tests cover:
 | On-radio TLE editing | Selected-record identity/name preservation, invalid checksum rejection, and interrupted replacement commits |
 | Satellite UI | TLE editor open/cancel flows, polar path layout and live-position rendering across display geometries |
 | Feature switch | A build with satellite support disabled and its dependent code omitted cleanly |
+| Tracking from the cable | The operation's answers by catalog ID (`satelliteStoreTest`); the screens' side: the detail screen opened, moved to another satellite, closed by a stop or by Back, left alone under its TLE editor, a satellite that can't be tracked (`uiFlowTestSatellite`) |
 | PC data workflow | Provider responses through fixtures, multi-ID selection, malformed/stale TLE rejection, offline bundles, partial-transfer failure, atomic commit and read-back verification |
 
 Hardware-in-the-loop tests may verify that accepted targets reach the radio state machine and that active TX is not

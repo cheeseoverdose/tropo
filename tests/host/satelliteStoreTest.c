@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 The Tropo Authors
 // The debug-link satellite TLE store on simulated NOR: bounded capacity, merged commits, input validation and aborts.
 #include <stdio.h>
 #include <string.h>
@@ -58,6 +59,20 @@ satellite_channels_sync_status_t satellite_channels_sync_status(void)
 {
 	return channel_sync_status;
 }
+
+#if CONFIG_SATELLITE_HOST_TRACK
+// What the screens were asked by the cable's TRACK operation (satellite/host_track.h): the last ask, and how many
+static int host_track_asks;
+static bool host_track_enabled;
+static uint8_t host_track_record;
+
+void satellite_host_track(bool enabled, uint8_t record_index)
+{
+	host_track_asks++;
+	host_track_enabled = enabled;
+	host_track_record = record_index;
+}
+#endif
 
 static uint16_t get16(const uint8_t *p)
 {
@@ -743,6 +758,48 @@ static void test_cross_band_profiles_install(void)
 	test_band.hi_hz = 999999999u;
 }
 
+#if CONFIG_SATELLITE_HOST_TRACK
+// Tracking asked for by a computer on the cable: started only for an installed satellite that has a frequency
+// profile, by its catalog ID (the screens get its place in the inventory); stopped whatever is installed
+static void test_track_from_the_cable(void)
+{
+	sim_flash_create(FLASH_SIZE, &map);
+	CHECK(storage_init());
+	uint8_t req[6] = { DL_SAT_OP_TRACK, 1u };
+	put32(req + 2u, 27607u);
+	host_track_asks = 0;
+	CHECK(command(req, 6u) == 1u && output[0] == DL_ST_UNAVAILABLE && host_track_asks == 0);	// nothing installed
+	uint8_t records[2u * TEST_RECORD_MAX];
+	uint16_t length = make_record(records, 25544u, "ISS", "26315.50000000");
+	length = (uint16_t)(length + make_record(records + length, 27607u, "SO-50", "26315.50000000"));
+	CHECK(install_replace(records, length, 2u));
+	CHECK(command(req, 6u) == 1u && output[0] == DL_ST_OK && host_track_asks == 1 && host_track_enabled &&
+	      host_track_record == 1u);		// the second of the two, in catalog-ID order
+	put32(req + 2u, 25544u);
+	CHECK(command(req, 6u) == 1u && output[0] == DL_ST_OK && host_track_asks == 2 && host_track_record == 0u);
+	put32(req + 2u, 43017u);
+	CHECK(command(req, 6u) == 1u && output[0] == DL_ST_UNAVAILABLE && host_track_asks == 2);	// not installed
+	req[1] = 0u;
+	CHECK(command(req, 6u) == 1u && output[0] == DL_ST_OK && host_track_asks == 3 && !host_track_enabled);
+	req[1] = 2u;
+	CHECK(command(req, 6u) == 1u && output[0] == DL_ST_BAD_ARG && host_track_asks == 3);
+	req[1] = 1u;
+	CHECK(command(req, 5u) == 1u && output[0] == DL_ST_BAD_ARG && command(req, 7u) == 1u &&
+	      output[0] == DL_ST_BAD_ARG && host_track_asks == 3);
+	// One installed with a profile that isn't the firmware's own (a satellite the built-in table lacks)
+	uint8_t record[TEST_RECORD_MAX];
+	length = make_record(record, 99001u, "MANUAL SAT", "26315.50000000");
+	satellite_frequency_profile_t profile = {
+		.catalog_id = 99001u, .name = "MANUAL SAT", .rx_hz = 436500000u, .tx_hz = 145900000u, .tx_tone_tenths = 0u,
+	};
+	CHECK(install_replace_profile(record, length, profile));
+	put32(req + 2u, 99001u);
+	CHECK(command(req, 6u) == 1u && output[0] == DL_ST_OK && host_track_asks == 4 && host_track_record == 0u);
+	put32(req + 2u, 25544u);
+	CHECK(command(req, 6u) == 1u && output[0] == DL_ST_UNAVAILABLE && host_track_asks == 4);	// replaced: gone
+}
+#endif
+
 int main(void)
 {
 	sim_flash_create(FLASH_SIZE, &map);
@@ -757,6 +814,9 @@ int main(void)
 	test_arm_capability();
 	test_first_install_recovery();
 	test_cross_band_profiles_install();
+#if CONFIG_SATELLITE_HOST_TRACK
+	test_track_from_the_cable();
+#endif
 	CHECK(sim_flash_violations() == 0);
 	sim_flash_free();
 	if (failures != 0) {

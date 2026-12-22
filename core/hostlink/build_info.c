@@ -204,6 +204,9 @@ static const char features[] =
 #if CONFIG_NAV_FORGET
 	"NAV_FORGET,"	// the debug link's NAV deletes a time span of the track (a copy's owner deleted that day)
 #endif
+#if CONFIG_SATELLITE_HOST_TRACK
+	"SATELLITE_HOST_TRACK,"	// the debug link's SATELLITE starts and stops tracking (TRACK, satellite.md 6.1)
+#endif
 #if CONFIG_CRASH_LOG
 	"CRASH_LOG,"
 #endif

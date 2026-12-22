@@ -887,13 +887,13 @@ uiFlowTestNoColor: uiFlowTest.c $(UIDEPS)
 		uiFlowTest.c $(UIAPP) -lz
 
 uiFlowTestSatellite: uiFlowTest.c $(UIDEPS)
-	$(CC) $(UIFLAGS) $(OUTDOOR) $(WEATHER) -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
+	$(CC) $(UIFLAGS) $(OUTDOOR) $(WEATHER) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_SATELLITE_HOST_TRACK=1 -o $@ uiFlowTest.c $(UIAPP) -lz
 
 # UI_LANG=<code> also builds that language in (CONFIG_LANG_<CODE>=1), so a gallery can render in a language that is
 # off by default: make -B uiSim UI_LANG=fr (docs/dev/translating.md). The CJK face compiles to nothing without Chinese
 UI_LANG_FLAG := $(if $(UI_LANG),-DCONFIG_LANG_$(shell echo '$(UI_LANG)' | tr a-z A-Z)=1)
 uiSim: uiSim.c $(UIDEPS) $(CJK)
-	$(CC) $(UIFLAGS) $(OUTDOOR) $(WEATHER) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -o $@ uiSim.c $(UIAPP) \
+	$(CC) $(UIFLAGS) $(OUTDOOR) $(WEATHER) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_SATELLITE_HOST_TRACK=1 -o $@ uiSim.c $(UIAPP) \
 		$(CJK) -lz
 
 # The beep reel (tools/beep_reel.py). BEEP_DIR picks the beep.c and beep.h to build with, so CI can build the base
@@ -1768,7 +1768,7 @@ SAT_SERVICE := $(CORE)/satellite/service.c $(SAT_ORBIT)
 
 satelliteStoreTest: satelliteStoreTest.c $(SAT_STORE) \
 		$(wildcard $(CORE)/debuglink/*.h $(CORE)/satellite/*.h $(CORE)/storage/*.h) sim/sim_flash.h
-	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_SATELLITE_TLE=1 -o $@ satelliteStoreTest.c $(SAT_STORE)
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_SATELLITE_TLE=1 -DCONFIG_SATELLITE_HOST_TRACK=1 -o $@ satelliteStoreTest.c $(SAT_STORE)
 
 run: run-satellite
 run-satellite: satelliteStoreTest satelliteChannelsTest satelliteOrbitTest satelliteServiceTest
@@ -1967,7 +1967,7 @@ TESTS   += cpsSimSat
 cpsSimSat: cpsSim.c $(CPS) $(SIMDL) $(CORE)/codeplug/dmr_iddb.c $(CORE)/debuglink/debuglink_satellite.c \
 	   $(CORE)/satellite/store.c $(CORE)/satellite/orbit.c $(CORE)/satellite/frequency.c \
 	   $(wildcard $(CORE)/cps/*.h $(CORE)/codeplug/*.h $(CORE)/settings/*.h $(CORE)/storage/*.h $(CORE)/satellite/*.h)
-	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_TFTP=0 -DCONFIG_SATELLITE_TLE=1 -o $@ cpsSim.c $(CPS) $(SIMDL) \
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_TFTP=0 -DCONFIG_SATELLITE_TLE=1 -DCONFIG_SATELLITE_HOST_TRACK=1 -o $@ cpsSim.c $(CPS) $(SIMDL) \
 		$(CORE)/codeplug/dmr_iddb.c $(CORE)/debuglink/debuglink_satellite.c $(CORE)/satellite/store.c \
 		$(CORE)/satellite/orbit.c $(CORE)/satellite/frequency.c
 

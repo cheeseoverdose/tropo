@@ -100,6 +100,16 @@ static char emerg_name[CODEPLUG_NAME_LEN + 1];
 const radio_view_t *ui_view(void) { return view; }
 ui_frame_t *ui_frame(void) { return &stack[sp]; }
 uint8_t ui_depth(void) { return sp; }
+#if CONFIG_SATELLITE_HOST_TRACK
+bool ui_on_stack(uint8_t scr)
+{
+	for (uint8_t i = 0; i <= sp; i++) {
+		if (stack[i].scr == scr)
+			return true;
+	}
+	return false;
+}
+#endif
 void ui_dirty(void) { dirty = true; }
 static void update_focus_target(void);
 void ui_focus_changed(void) { update_focus_target(); }
@@ -2581,6 +2591,9 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 #if CONFIG_SATELLITE_TLE
 	ui_svc_satellite_poll();
 	ui_satellite_passes_tick();
+#if CONFIG_SATELLITE_HOST_TRACK
+	ui_satellite_host_tick();
+#endif
 #endif
 #if CONFIG_CRASH_SCREEN
 	ui_crash_tick(now_ms);

@@ -33,6 +33,9 @@
 #include "sim/sim_flash.h"
 #if CONFIG_SATELLITE_TLE
 #include "satellite/channels.h"
+#if CONFIG_SATELLITE_HOST_TRACK
+#include "satellite/host_track.h"
+#endif
 #include "satellite/store.h"
 #endif
 
@@ -67,6 +70,18 @@ const board_t board = { .name = "sim", .bands = bands, .band_count = 2, .power_c
 bool satellite_channels_sync(void) { return false; }
 bool satellite_channels_sync_schedule(void) { return false; }
 satellite_channels_sync_status_t satellite_channels_sync_status(void) { return SATELLITE_CHANNELS_SYNC_IDLE; }
+#if CONFIG_SATELLITE_HOST_TRACK
+// Tracking asked for by the cable's TRACK operation. No screens and no radio here: what was asked stands as what the
+// view reports (the record followed, on its profile's own frequencies), for the program on the cable that reads it
+// back. A simulator has no position, so the satellite's status is "unavailable", as on a radio without a fix
+static bool sat_tracking;
+static uint8_t sat_index;
+void satellite_host_track(bool enabled, uint8_t record_index)
+{
+	sat_tracking = enabled;
+	sat_index = record_index;
+}
+#endif
 #endif
 
 static uint32_t millis(void)
@@ -265,6 +280,9 @@ static const char *features = "FM,DMR,CPS_FAST,"
 #if CONFIG_SATELLITE_TLE
 	"SATELLITE_TLE,"
 #endif
+#if CONFIG_SATELLITE_HOST_TRACK
+	"SATELLITE_HOST_TRACK,"
+#endif
 	"HOSTLINK,DEBUGLINK";
 
 static size_t dl_handle(uint8_t cmd, const uint8_t *req, uint16_t len, uint8_t *o, size_t cap)
@@ -286,12 +304,33 @@ static size_t dl_handle(uint8_t cmd, const uint8_t *req, uint16_t len, uint8_t *
 		// The view's first section (core) with the bands alone: an installer reads them before it stages a frequency
 		// profile, as it does on a radio (debuglink_view.c)
 		uint32_t ms = millis();
-		if (len < 1 || req[0] != 0u || cap < 96u) {
+		if (len < 1 || req[0] != 0u || cap < 256u) {
 			o[0] = DL_ST_BAD_ARG;
 			return 1;
 		}
 		int n = snprintf((char *)o + 6, cap - 6, "section=core\nbands=%u-%u,%u-%u\n", (unsigned)bands[0].lo_hz,
 				 (unsigned)bands[0].hi_hz, (unsigned)bands[1].lo_hz, (unsigned)bands[1].hi_hz);
+#if CONFIG_SATELLITE_HOST_TRACK
+		// What the cable's TRACK asked for, as the radio's view words it (debuglink_view.c): the record followed and
+		// the frequencies it is on. A record that has gone (the inventory replaced) ends it, as on the radio
+		uint32_t rx_hz = 0u, tx_hz = 0u;
+		satellite_record_summary_t followed;
+		satellite_frequency_profile_t profile;
+		if (sat_tracking && satellite_store_summary_get(sat_index, &followed) &&
+		    satellite_store_profile_get(followed.catalog_id, &profile)) {
+			rx_hz = profile.rx_hz;
+			tx_hz = profile.tx_hz;
+		} else {
+			sat_tracking = false;
+		}
+		if (n > 0 && (size_t)n < cap - 6u) {
+			n += snprintf((char *)o + 6 + n, cap - 6u - (size_t)n,
+				      "state=idle\nsatellite.tracking=%u\nsatellite.index=%u\nsatellite.status=%u\n"
+				      "satellite.pass_valid=0\nrx_hz=%u\ntx_hz=%u\n", sat_tracking ? 1u : 0u,
+				      sat_tracking ? (unsigned)sat_index : 0u, sat_tracking ? 1u : 0u, (unsigned)rx_hz,
+				      (unsigned)tx_hz);
+		}
+#endif
 		o[0] = DL_ST_OK;
 		o[1] = (uint8_t)ms;
 		o[2] = (uint8_t)(ms >> 8);

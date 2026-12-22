@@ -182,7 +182,8 @@ does `features=`, and a build without the debug link sends them too, from the st
 
 When enabled, `SATELLITE_TLE` is included in `features=`. The web flasher also probes the satellite `INFO` operation
 so it can recognize older builds that do not report this feature. `LINK_DATA` says the build has the Tropo link's
-data mode for a computer on the cable (LINK, 3.36): a build with `CONFIG_TROPO_LINK`.
+data mode for a computer on the cable (LINK, 3.36): a build with `CONFIG_TROPO_LINK`. `SATELLITE_HOST_TRACK` says
+SATELLITE has its TRACK operation (3.30): a build with `CONFIG_SATELLITE_HOST_TRACK`.
 
 `codec=` is the board's own check of the codec in flash, the same one that decides whether DMR voice runs: a
 profile id (`<profile>-s11` on an STM32F4 radio: the descriptor is valid and the signature word and the CRC-32 of
@@ -1102,7 +1103,8 @@ requests answer at once. Bad argument (2) for any other operation or a longer pa
 `DL_CMD_SATELLITE` (`0x26`) stores explicitly selected TLE records when `CONFIG_SATELLITE_TLE` is enabled and the
 board map has a dedicated satellite area. It has no raw-address access. The operation layouts, record encoding,
 capacity and atomic commit behavior are specified in [satellite.md](satellite.md) 6. The command returns
-`DL_ST_UNAVAILABLE` when the feature or usable area is absent.
+`DL_ST_UNAVAILABLE` when the feature or usable area is absent. Operation `0x40` (TRACK) starts or stops tracking of
+an installed satellite by its catalog ID ([satellite.md](satellite.md) 6.1).
 
 ### 3.31 NAV
 

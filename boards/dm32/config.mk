@@ -86,8 +86,9 @@ CONFIG_DMR_ROAMING ?= n
 # Tropo: off for navigation's room: DMR Tier III trunking and the hotspot with split duplex (its Tools row and its
 # Settings row go with it). CPS, the debug link, the iGate and SFR stay, and P25 with its trunking and NXDN.
 # Satellite tracking (Tools > Satellite, docs/spec/satellite.md) is on, as config/features.mk has it by default: it
-# takes about 35 KB of the code space, which leaves about 18 KB, and about 0.6 KB of the RTOS heap while the radio
-# runs (freertos_board.h). The Raspberry Pi on the cable loads its orbital elements and frequency profiles
+# takes about 35 KB of the code space, which leaves about 17.5 KB, and about 0.6 KB of the RTOS heap while the radio
+# runs (freertos_board.h). The Raspberry Pi on the cable loads its orbital elements and frequency profiles, and
+# can start and stop tracking (CONFIG_SATELLITE_HOST_TRACK, on with it)
 CONFIG_DMR_TRUNK ?= n
 CONFIG_HOTSPOT ?= n
 # Tropo: IPv4 over PPP on the programming cable (docs/spec/ppp.md) into the IP gateway, so a computer on the

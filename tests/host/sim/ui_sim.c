@@ -95,6 +95,9 @@
 #if CONFIG_SATELLITE_TLE
 #include "satellite/store.h"
 #endif
+#if CONFIG_SATELLITE_HOST_TRACK
+#include "satellite/host_track.h"
+#endif
 // The board is changed at run time here (display, key map): this file defines it writable, the UI sees it const
 #define board board_as_declared
 #include "board.h"
@@ -3908,6 +3911,7 @@ static bool check(const char *kv, char *err, size_t len)
 #endif
 #if CONFIG_SATELLITE_TLE
 	else if (strcmp(key, "sattracking") == 0) snprintf(got, sizeof got, "%u", satellite_view.tracking.tracking);
+	else if (strcmp(key, "satindex") == 0) snprintf(got, sizeof got, "%u", satellite_view.tracking.index);
 #endif
 	else if (strcmp(key, "mode") == 0) snprintf(got, sizeof got, "%s", view.ch.mode == RADIO_MODE_DMR ? "dmr" :
 								     view.ch.mode == RADIO_MODE_P25 ? "p25" :
@@ -5052,6 +5056,33 @@ static bool run_token(char *t, char *err, size_t len)
 		sim_satellite_predicting = true;
 		return true;
 	}
+#if CONFIG_SATELLITE_HOST_TRACK
+	// A computer on the cable asks for tracking (the debug link's TRACK operation, satellite/host_track.h): the
+	// installed record of that number (sathost0), or sathoststop; the screens take it on their next tick
+	if (strncmp(t, "sathost", 7) == 0 && t[7] >= '0' && t[7] <= '9') {
+		satellite_host_track(true, (uint8_t)atoi(t + 7));
+		advance(200);
+		return true;
+	}
+	if (strcmp(t, "sathoststop") == 0) {
+		satellite_host_track(false, 0u);
+		advance(200);
+		return true;
+	}
+	// Two requests before the screens' next tick: a start then a stop, and a stop then a start. The newest stands
+	if (strcmp(t, "sathoststartstop") == 0) {
+		satellite_host_track(true, 0u);
+		satellite_host_track(false, 0u);
+		advance(200);
+		return true;
+	}
+	if (strcmp(t, "sathoststopstart") == 0) {
+		satellite_host_track(false, 0u);
+		satellite_host_track(true, 1u);
+		advance(200);
+		return true;
+	}
+#endif
 	if (strcmp(t, "satdone") == 0) {
 		sim_satellite_predicting = false;
 		advance(200);

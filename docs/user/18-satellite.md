@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 The RadioFoundry Authors -->
+<!-- Copyright (c) 2026 The Tropo Authors -->
 
 # Satellite Tracking
 
@@ -80,6 +81,8 @@ current date and time. Computer fixes and UTC do not survive a restart: send fre
 date/time. The list is ordered by time to AOS and shows each pass's maximum elevation. When prediction finishes, the
 first pass is highlighted. Up and Down select a pass; **OK** opens its details and starts tracking. The selected
 satellite is remembered across power cycles.
+A computer on the debug link can start tracking too: the radio opens the satellite's details as if its pass had been
+picked here, and **Back** stops it as usual.
 The firmware image contains no TLEs. Load selected records into the radio's flash store from the site's Satellite TLE
 Update page or with `tools/satellite_tle.py sync`. With an empty store, Satellite shows **No TLEs: load from site**.
 The pass list shows the age of the oldest installed TLE when current UTC is available. Ages can differ even when

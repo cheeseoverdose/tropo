@@ -150,6 +150,11 @@
 #ifndef CONFIG_SATELLITE_TLE
 #define CONFIG_SATELLITE_TLE		0
 #endif
+// Satellite tracking started and stopped from the host port: the debug link's SATELLITE TRACK, for a computer that
+// has the radio follow an installed satellite (docs/spec/satellite.md 6.1). Needs SATELLITE_TLE
+#ifndef CONFIG_SATELLITE_HOST_TRACK
+#define CONFIG_SATELLITE_HOST_TRACK	0
+#endif
 #ifndef CONFIG_TASK_STACKS
 #define CONFIG_TASK_STACKS		CONFIG_DEBUGLINK
 #endif
@@ -575,6 +580,9 @@
 #endif
 #if CONFIG_SATELLITE_TLE && !CONFIG_DEBUGLINK
 #error "CONFIG_SATELLITE_TLE needs CONFIG_DEBUGLINK"
+#endif
+#if CONFIG_SATELLITE_HOST_TRACK && !CONFIG_SATELLITE_TLE
+#error "CONFIG_SATELLITE_HOST_TRACK needs CONFIG_SATELLITE_TLE"
 #endif
 #if CONFIG_TASK_STACKS && !CONFIG_DEBUGLINK
 #error "CONFIG_TASK_STACKS needs CONFIG_DEBUGLINK"

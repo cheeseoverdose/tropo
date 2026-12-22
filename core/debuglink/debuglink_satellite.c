@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 The Tropo Authors
 // Satellite inventory command protocol. Flash persistence lives in core/satellite/store.c.
 #include <string.h>
 #include "config.h"
 #include "debuglink/debuglink.h"
 #include "debuglink/debuglink_proto.h"
 #include "satellite/channels.h"
+#if CONFIG_SATELLITE_HOST_TRACK
+#include "satellite/host_track.h"
+#endif
 #include "satellite/store.h"
 
 #if CONFIG_SATELLITE_TLE
@@ -231,6 +235,33 @@ size_t debuglink_cmd_satellite(const uint8_t *req, uint16_t len, uint8_t *out, s
 	}
 	case DL_SAT_OP_PROFILE_VALUES_GET:
 		return satellite_profile_values_get(out, cap);
+#if CONFIG_SATELLITE_HOST_TRACK
+	case DL_SAT_OP_TRACK: {
+		// A computer on the cable starts or stops tracking. To start, the satellite has to be installed and have a
+		// frequency profile: tracking never takes its frequencies from anywhere else (satellite.md 4)
+		if (len != 6u || req[1] > 1u)
+			return status(out, DL_ST_BAD_ARG);
+		if (req[1] == 0u) {
+			satellite_host_track(false, 0u);
+			return status(out, DL_ST_OK);
+		}
+		uint32_t catalog_id = get32(req + 2u);
+		satellite_record_id_t *list_ids = work.list_ids;
+		uint8_t count;
+		if (!satellite_store_list_ids(0u, SAT_MAX_RECORDS, list_ids, &count))
+			return status(out, DL_ST_REFUSED);
+		for (uint8_t i = 0u; i < count; i++) {
+			if (list_ids[i].catalog_id == catalog_id) {
+				satellite_frequency_profile_t profile;
+				if (!satellite_store_profile_get(catalog_id, &profile))
+					return status(out, DL_ST_REFUSED);
+				satellite_host_track(true, i);
+				return status(out, DL_ST_OK);
+			}
+		}
+		return status(out, DL_ST_UNAVAILABLE);	// not in the inventory
+	}
+#endif
 	case DL_SAT_OP_SYNC_CHANNELS_STATUS:
 		if (len != 1u || cap < 2u)
 			return status(out, DL_ST_BAD_ARG);

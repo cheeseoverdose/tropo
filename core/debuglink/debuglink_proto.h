@@ -222,7 +222,11 @@ enum {
 	DL_SAT_OP_PROFILE_STAGE,	// transaction ID u16, count u8, then (ID, RX Hz, TX Hz u32, tone tenths u16); replacement only
 	DL_SAT_OP_PROFILE_VALUES_GET,	// -> count u8, then (ID, RX Hz, TX Hz u32, tone tenths u16) records
 	DL_SAT_OP_PROFILE_STAGE_CHUNK,	// transaction ID u16, total u8, offset u8, count u8, then profile records
-	DL_SAT_OP_SYNC_CHANNELS_STATUS	// -> satellite_channels_sync_status_t
+	DL_SAT_OP_SYNC_CHANNELS_STATUS,	// -> satellite_channels_sync_status_t
+	// Tropo's, clear of RadioFoundry's run above: enable u8, catalog ID u32 -> none. Tracking started (the installed
+	// satellite with that ID, which has a frequency profile) or stopped, as on Tools > Satellite (satellite.md 6.1).
+	// With CONFIG_SATELLITE_HOST_TRACK; a build without it answers BAD_ARG, as to any operation it doesn't have
+	DL_SAT_OP_TRACK = 0x40
 };
 
 // DL_CMD_HWOPT operations (first payload byte; docs/spec/debuglink.md 3.25)
