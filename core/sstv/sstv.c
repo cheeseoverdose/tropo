@@ -155,9 +155,9 @@ static int32_t front(sstv_dec_t *d, int16_t x, int32_t last)
 	if (n > 12) {
 		si >>= n - 12;
 		sq >>= n - 12;
-	} else {
-		si <<= 12 - n;
-		sq <<= 12 - n;
+	} else {	// (a multiply: shifting a negative number left is undefined in C)
+		si *= (int32_t)1 << (12 - n);
+		sq *= (int32_t)1 << (12 - n);
 	}
 	int32_t re = si * d->pi + sq * d->pq, im = sq * d->pi - si * d->pq;
 	d->pi = si;

@@ -42,9 +42,12 @@ typedef struct {
 	int32_t la0, lo0, la1, lo1;
 } frame_t;
 
-static int32_t floor_div(int32_t a, int32_t b)
+// a / b rounded down, for a difference of two coordinates: more than 32 bits hold when the view is half a world from
+// the map (a heard station's position can put it anywhere), so it is worked out in 64 and kept within 32
+static int32_t floor_div(int64_t a, int32_t b)
 {
-	return a >= 0 ? a / b : -((-a + b - 1) / b);
+	int64_t q = a >= 0 ? a / b : -((-a + b - 1) / b);
+	return q > INT32_MAX - 2 ? INT32_MAX - 2 : q < INT32_MIN + 2 ? INT32_MIN + 2 : (int32_t)q;
 }
 
 static void frame(const bm_box_t *box, frame_t *f)
@@ -53,10 +56,10 @@ static void frame(const bm_box_t *box, frame_t *f)
 	f->lat = (int32_t)g32(h + 8);
 	f->lon = (int32_t)g32(h + 12);
 	f->unit = g16(h + 16);
-	f->la0 = floor_div(box->lat0 - f->lat, f->unit) - 1;
-	f->lo0 = floor_div(box->lon0 - f->lon, f->unit) - 1;
-	f->la1 = floor_div(box->lat1 - f->lat, f->unit) + 1;
-	f->lo1 = floor_div(box->lon1 - f->lon, f->unit) + 1;
+	f->la0 = floor_div((int64_t)box->lat0 - f->lat, f->unit) - 1;
+	f->lo0 = floor_div((int64_t)box->lon0 - f->lon, f->unit) - 1;
+	f->la1 = floor_div((int64_t)box->lat1 - f->lat, f->unit) + 1;
+	f->lo1 = floor_div((int64_t)box->lon1 - f->lon, f->unit) + 1;
 }
 
 // A chunk's deltas: Exp-Golomb codes, high bits first

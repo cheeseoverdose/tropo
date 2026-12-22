@@ -3279,7 +3279,7 @@ static void test_sstv_tx(void)
 	hal_afsk_t saved = fake_afsk;
 	fake_afsk = (hal_afsk_t){ .rx_rate_hz = 8000, .rx_start = b_rx_start, .rx_read = sa_read, .rx_stop = b_rx_stop,
 				  .tx_pcm_start = p_tx_pcm_start, .tx_busy = p_tx_busy, .tx_stop = p_tx_stop };
-	for (int i = 0; i < 56; i += 3) {	// 32, 32, 32, 32: 100000 100000 100000 100000
+	for (int i = 0; i + 2 < 56; i += 3) {	// 32, 32, 32, 32: 100000 100000 100000 100000
 		gray6[i] = 0x82;
 		gray6[i + 1] = 0x08;
 		gray6[i + 2] = 0x20;

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
+# Copyright (c) 2026 The Tropo Authors
 #
 # Files that may name a radio outside its own places (tools/check_generic.py, AGENTS.md rule 4). One entry a line:
 # a glob (fnmatch: * also crosses /), a space, and why. An entry no file needs any more is an error, so the list only
@@ -17,6 +18,9 @@ stub/README.md the stub guide's per-radio entry steps (to move into each radio's
 stub/USER-GUIDE.md the stub guide's per-radio entry steps (to move into each radio's hardware page)
 tools/rfoundry/README.md the flasher guide's examples and per-radio routes
 AGENTS.md the owner has uncommitted edits to it; fix after those land
+
+# Tropo is this fork's build for one radio (FORKING.md): its workflow builds and publishes that board's image by name.
+.github/workflows/tropo-build.yml the fork's own one-board build names the board it builds
 
 # Owned by the workflows work in this pull request: fix there.
 .github/ISSUE_TEMPLATE/radio_request.yml the request form's placeholder example
