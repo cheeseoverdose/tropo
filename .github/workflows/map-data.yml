@@ -80,11 +80,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -94,7 +94,7 @@ jobs:
       # The sources change slowly and take a quarter of an hour to fetch: kept until the fetch tool changes
       - name: The sources from the cache
         id: cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: mapdata
           key: mapdata-${{ hashFiles('tools/fetch_basemap_data.py') }}
@@ -106,7 +106,7 @@ jobs:
 
       - name: Keep the sources
         if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: mapdata
           key: mapdata-${{ hashFiles('tools/fetch_basemap_data.py') }}
@@ -119,7 +119,7 @@ jobs:
       # tool changes
       - name: The streams from the cache
         id: streams
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: streams
           key: streams-${{ hashFiles('tools/fetch_streams.py') }}
@@ -133,7 +133,7 @@ jobs:
 
       - name: Keep the streams
         if: steps.streams.outputs.cache-hit != 'true' && steps.fetch_streams.outcome == 'success'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: streams
           key: streams-${{ hashFiles('tools/fetch_streams.py') }}
@@ -213,7 +213,7 @@ jobs:
           base64 -w 76 basemap.bin
           echo BASEMAP-END
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: basemap
           path: |
