@@ -22,3 +22,5 @@ CONFIG_WEATHER ?= n
 CONFIG_HOST_VOICE ?= n
 # ... and its data mode's datagrams only there, each beginning with an amateur callsign
 CONFIG_HOST_DGRAM ?= n
+# The 70 cm link with the LilyGO radios carries APRS, on APRS's receive path, in the amateur band: it goes with APRS
+CONFIG_TROPO_LINK ?= n

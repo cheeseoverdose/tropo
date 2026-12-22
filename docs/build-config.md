@@ -73,7 +73,7 @@ make BOARD=<id> VARIANT=commercial       # build/<id>-commercial/
 |---|---|
 | (none: full) | nothing |
 | `amateur` | basic privacy, AES voice encryption, NXDN Scrambler, Motorola TMS, ARS, LRRP, control station mode, SNMP |
-| `commercial` | the MMDVM hotspot (and split duplex), APRS (and KISS, APRS-IS), satellite tracking |
+| `commercial` | the MMDVM hotspot (and split duplex), APRS (and KISS, APRS-IS), satellite tracking; and Tropo's amateur modes, which go with APRS: SSTV, packet radio, the weather input, voice memos, the data mode and the 70 cm link |
 
 Each variant file starts with `## title:` and `## summary:` lines, and the comment above each switch says why it is
 left out; the site shows both. The lists are a draft for the project lead to settle.

@@ -158,6 +158,13 @@ jobs:
             if make -s BOARD="$b" print-config | tr ' ' '\n' | grep -qx WEATHER=y; then
               off "$b" wxoff CONFIG_WEATHER=n
             fi
+            # The release variants (config/variants): the site's builder asks make for each one's switches when it
+            # packs the Codeplug Editor for the Pi, so each must resolve with this board's (a feature a variant
+            # leaves on without what it needs stops make here, not in the release)
+            for v in config/variants/*.mk; do
+              make -s BOARD="$b" VARIANT="$(basename "$v" .mk)" print-config > /dev/null
+              echo "$b: the $(basename "$v" .mk) variant's switches resolve"
+            done
           done
 
       - name: Where the flash goes, by source file
