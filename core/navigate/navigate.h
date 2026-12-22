@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // Basic eTrex-style navigation (docs/spec/navigate.md): a track log, waypoints, courses, a go-to target (a waypoint, a
 // point, a course followed point by point, or TracBack back along the track) and a trip computer, kept in the board's
 // navigation area of the data flash (hal_flash_map_t.navigate_*).
@@ -60,10 +61,10 @@ typedef struct {
 	uint8_t symbol;		// NAV_SYM_*: what it marks
 } nav_wpt_t;
 
-// Waypoint symbols: a plain waypoint; the hunter's calculator's target and the place it was shot from (marked
-// together: the map joins each shot to the target marked within NAV_HUNT_PAIR_S of it)
-enum { NAV_SYM_NONE, NAV_SYM_TARGET, NAV_SYM_SHOT };
-#define NAV_HUNT_PAIR_S	120u
+// Waypoint symbols: a plain waypoint is the only one this firmware makes. The byte is stored and copied as it is, so
+// a waypoint that came with another symbol (1 and 2 in the firmware this one grew from) keeps it; the map draws every
+// waypoint the same
+enum { NAV_SYM_NONE };
 
 typedef struct {
 	int32_t lat, lon;
@@ -126,7 +127,6 @@ typedef struct {
 	bool aprs_simplex;	// APRS heard: only the positions heard direct shown (else through digipeaters too)
 	uint8_t aprs_range;	// APRS range: stations shown this many NAV_APRS_RANGE_STEP_M from the radio at most
 	bool aprs_old;		// Old APRS tracks: every position logged shown, not only NAV_APRS_SHOW_S of them
-	bool hunt_hidden;	// the hunter's calculator's targets and shots left off the map
 	bool topo_hidden;	// the contour lines left off the map
 	bool names_hidden;	// the basemap's names (towns, peaks, huts) left off the map
 } nav_settings_t;

@@ -1,19 +1,19 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The Tramper Nav Basic Authors
+# Copyright (c) 2026 The Tropo Authors
 #
-# Tramper Nav Basic's firmware for the Baofeng DM-32UV (board dm32), the only radio this fork builds, on every push
+# Tropo's firmware for the Baofeng DM-32UV (board dm32), the only radio this fork builds, on every push
 # and on demand (Actions > Build firmware > Run workflow): tools/ci.sh --board dm32 (default and maximal builds, zero
 # warnings, the stack check, the size report), again with each of CONFIG_NAVIGATE, CONFIG_NAV_BASEMAP, CONFIG_NAV_NZ,
-# CONFIG_NAV_TOPO, CONFIG_HOME_INFO, CONFIG_PACKET, CONFIG_HOST_DGRAM and CONFIG_KERCHUNK_LINK off, once with the range
-# simulator set aside
-# (CONFIG_BALLISTICS_SIM and CONFIG_BALLISTICS_SHOTGUN, in the basemap's room), and the host tests of navigation, the
-# map's height grids and their loader, the UI, the ballistics solver, packet mode and data mode. The night2 theme, set aside (CONFIG_NIGHT2), builds in the maximal
+# CONFIG_NAV_TOPO, CONFIG_HOME_INFO, CONFIG_PACKET, CONFIG_HOST_DGRAM, CONFIG_TROPO_LINK and CONFIG_WEATHER off, and
+# the host tests of navigation, the map's height grids and their loader, the UI, SSTV, the weather, packet mode, data
+# mode and the Tropo link with its data mode. The night2 theme, set aside (CONFIG_NIGHT2), builds in the maximal
 # configuration. The other boards in the tree are RadioFoundry's: not built here.
-# The image is the artifact tramper-nav-basic-firmware, rfoundry_dm32.bin: install it with the RadioFoundry web
-# installer's "Build it yourself" (Firmware file). It is also in the log, base64 between
-# "FIRMWARE-BEGIN <file> <bytes> <sha256>" and "FIRMWARE-END <file>", for where the artifact can't be downloaded.
-# A push to tramper-nav that passes is also published as a release (the release job below): what the Raspberry Pi's
-# kit (cheeseoverdose/tramper-pi) downloads by itself, updates the radio with and serves the Codeplug Editor from.
+# The image is the artifact tropo-firmware, rfoundry_dm32.bin: install it from a Raspberry Pi running Tropo Pi (More >
+# Firmware) or with the RadioFoundry web installer's "Build it yourself" (Firmware file). It is also in the log, base64
+# between "FIRMWARE-BEGIN <file> <bytes> <sha256>" and "FIRMWARE-END <file>", for where the artifact can't be downloaded.
+# A push to main that passes is also published as a release (the release job below): what the Raspberry Pi's
+# kit (cheeseoverdose/tropo-pi) downloads by itself, updates the radio with and serves the Codeplug Editor from.
 # RadioFoundry's own CI (ci.yml) stays off in this fork: it waits for a repository variable.
 #
 # Where the flash goes: the default image by source file (tools/map_sizes.py on its link map), between
@@ -150,13 +150,13 @@ jobs:
             if make -s BOARD="$b" print-config | tr ' ' '\n' | grep -qx HOST_DGRAM=y; then
               off "$b" dgramoff CONFIG_HOST_DGRAM=n
             fi
-            # APRS on the Kerchunk link (docs/spec/kerchunk-link.md)
-            if make -s BOARD="$b" print-config | tr ' ' '\n' | grep -qx KERCHUNK_LINK=y; then
-              off "$b" klinkoff CONFIG_KERCHUNK_LINK=n
+            # APRS on the Tropo link and the link's data mode (docs/spec/tropo-link.md, link-data.md)
+            if make -s BOARD="$b" print-config | tr ' ' '\n' | grep -qx TROPO_LINK=y; then
+              off "$b" klinkoff CONFIG_TROPO_LINK=n
             fi
-            # The range simulator set aside, so it keeps building: in the basemap's room, which it can't share
-            if make -s BOARD="$b" print-config | tr ' ' '\n' | grep -qx BALLISTICS_SIM=n; then
-              off "$b" simon CONFIG_BALLISTICS_SIM=y CONFIG_BALLISTICS_SHOTGUN=y CONFIG_NAV_BASEMAP=n
+            # The weather input, the Weather page and the weather in APRS beacons (docs/spec/weather.md)
+            if make -s BOARD="$b" print-config | tr ' ' '\n' | grep -qx WEATHER=y; then
+              off "$b" wxoff CONFIG_WEATHER=n
             fi
           done
 
@@ -205,36 +205,33 @@ jobs:
             rm -rf "$dir"
           done
 
-      - name: Host tests (navigation, the height grids, the UI, the ballistics solver, compass and profile, D-STAR, SSTV, the settings)
+      - name: Host tests (navigation, the height grids, the UI, D-STAR, SSTV, weather, packet, data mode, the Tropo link, the settings)
         run: |
           set -o pipefail  # a test that fails fails the job, though only its last line is shown
-          make -C tests/host -j"$(nproc)" navigateTest basemapTest keyassignTest gfxTest ballisticsTest uiFlowTest \
-            uiFlowTestCalc uiFlowTestNoColor uiSim dstarTest topoTest topoTool cpsSimTopo sstvTest aprsRadioTestSstv \
-            sstvTxTest weatherTest aprsRadioTestWx compassTest dlNavTest navSim aprsRadioTestPkt settingsTest \
-            settingsTestNoNight2 hostDgramTest dmrDataServiceTest radioCoreTestDgram radioCoreTestDgramLean ballProfile \
-            ballLiveTest ballEngine
+          make -C tests/host -j"$(nproc)" navigateTest basemapTest keyassignTest gfxTest uiFlowTest \
+            uiFlowTestSerial uiFlowTestNoColor uiSim dstarTest topoTest topoTool cpsSimTopo sstvTest aprsRadioTestSstv \
+            sstvTxTest weatherTest aprsRadioTestWx dlNavTest navSim aprsRadioTestPkt settingsTest \
+            settingsTestNoNight2 hostDgramTest dmrDataServiceTest radioCoreTestDgram radioCoreTestDgramLean klinkTest \
+            aprsRadioTestKlink aprsTest
           cd tests/host
           ./navigateTest
           ./topoTest | tail -1
           ./topoTool check ../data/topo/whakapapa.topo  # the test file, by the radio's own reader
           python3 -B topoWriteClientTest.py  # the loader, against a simulated radio
           node --test topoLoaderTest.mjs  # the loader page's logic, against the same simulated radio
-          ./ballisticsTest | tail -1
           ./sstvTest | tail -1  # every SSTV mode through the decoder
           ./aprsRadioTestSstv | tail -1  # the SSTV screen taking the receive audio in the radio core, from APRS too
           ./sstvTxTest | tail -1  # every SSTV mode and pattern sent, then decoded again
+          ./aprsTest | tail -1  # APRS's frames, built and read: positions, Mic-E, messages, weather reports
           ./weatherTest | tail -1  # the weather instrument's sentences, freshness, the sea level reduction
           ./aprsRadioTestWx | tail -1  # the weather in our beacons: the comment, the weather station's reports
-          ./compassTest | tail -1  # the calculator's compass: heading sentences, true and magnetic, freshness
-          ./ballProfile > out/ballistics-profile.json  # the calculator's profile described, for the Pi's settings page
-          python3 -B ballProfileCheck.py out/ballistics-profile.json
-          ./ballLiveTest | tail -1  # the calculator as it is now, for the Pi: the debug link's BALL
-          python3 -B ballEngineCheck.py ./ballEngine ./ballProfile  # the calculator on a computer of its own (the Pi's)
           ./aprsRadioTestPkt | tail -1  # packet mode for the Pi: frames heard and sent on the channel, PKT, our messages
           ./hostDgramTest | tail -1  # data mode for the Pi: its checks, the queue, the datagrams heard, the air time
           ./dmrDataServiceTest | tail -1  # the data service under it: confirmed data, the preamble count
           ./radioCoreTestDgram | tail -1  # data mode through the radio core: sent, acknowledged, a lost block resent
           ./radioCoreTestDgramLean | tail -1  # ... in a build without zone sharing and the rest the radio leaves out
+          ./klinkTest | tail -1  # the Tropo link's modem: Reed-Solomon, headers and blocks through an FM audio path
+          ./aprsRadioTestKlink | tail -1  # APRS on the link, and the link's data mode for the Pi: taken, acknowledged, sent
           ./dlNavTest | tail -1  # the debug link's NAV: the navigation's records for a computer to copy
           python3 -B sim/navCopyTest.py  # the Pi's GPS copy, against a simulated radio
           ./dstarTest | tail -1
@@ -242,35 +239,11 @@ jobs:
           ./keyassignTest
           ./gfxTest
           ./uiFlowTest | tail -3
-          ./uiFlowTestCalc | tail -1  # the calculator alone, as the radio ships it (no range simulator, no shotgun)
+          ./uiFlowTestSerial | tail -1  # with the weather input on a radio whose cable is its only port
           ./uiFlowTestNoColor | tail -1  # without New Zealand's clock and grid, contour lines and Home's rows, among others
           ./settingsTest | tail -1
           ./settingsTestNoNight2 | tail -1  # the settings as the radio ships: a stored night2 theme reads as dark
           ./uiSim --layout | tail -1
-
-      - name: The calculator for the Pi (ballEngine, static, for its 32-bit and 64-bit systems)
-        run: |
-          set -euo pipefail
-          python3 -m pip install -q --break-system-packages ziglang==0.13.0
-          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q qemu-user-static >/dev/null
-          mkdir -p out
-          printf 'int main(void) { return 0; }\n' > /tmp/warm.c
-          # Raspberry Pi OS 32-bit runs on every Pi, the Zero's ARM1176 the oldest; 64-bit from the Pi 3
-          for t in "arm-linux-musleabihf -mcpu=arm1176jzf_s:armhf:qemu-arm-static -cpu arm1176" \
-                   "aarch64-linux-musl:aarch64:qemu-aarch64-static"; do
-            target=${t%%:*}; rest=${t#*:}; name=${rest%%:*}; emu=${rest#*:}
-            # zig's first build for a target makes its C library, and that warns about its own start code (zig
-            # 0.13): made here first, quietly, with the engine's code generation flags, so the engine's build shows
-            # only the engine's warnings (and only those fail it)
-            python3 -m ziglang cc -target $target -O2 -static -s -funsigned-char -o /tmp/warm /tmp/warm.c 2>/dev/null
-            make -C tests/host ball-engine ENGINE_CC="python3 -m ziglang cc -target $target" \
-              ENGINE_OUT=out/ball-engine-$name 2>&1 | tee "/tmp/engine-$name.log"
-            if grep "warning:" "/tmp/engine-$name.log" | grep -qv "/ziglang/lib/libc/"; then exit 1; fi
-            # the same answers as the host's, on the Pi's processor
-            (cd tests/host && python3 -B ballEngineCheck.py "$emu out/ball-engine-$name" ./ballProfile)
-            cp "tests/host/out/ball-engine-$name" out/
-          done
-          ls -l out/ball-engine-*
 
       - name: The image
         run: |
@@ -283,8 +256,6 @@ jobs:
           done
           # the contour map loader, a page for Chrome or Edge; it asks for the height map file
           python3 tools/topo_loader/build.py --out out/topo-loader.html
-          # the calculator's profile described (docs/spec/ballistics.md 4.1), for the Pi's settings page
-          cp tests/host/out/ballistics-profile.json out/ballistics-profile.json
           ls -l out
 
       - name: The images, base64
@@ -300,12 +271,10 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: tramper-nav-basic-firmware
+          name: tropo-firmware
           path: |
             out/rfoundry_*.bin
             out/topo-loader.html
-            out/ballistics-profile.json
-            out/ball-engine-*
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
@@ -317,14 +286,14 @@ jobs:
             build/ci/*.log
           if-no-files-found: ignore
 
-  # A push to tramper-nav that built clean becomes a release, so the Raspberry Pi (cheeseoverdose/tramper-pi) can fetch
+  # A push to main that built clean becomes a release, so the Raspberry Pi (cheeseoverdose/tropo-pi) can fetch
   # the newest firmware without logging in: the image (never the codec: it is the radio's own), a manifest, the
   # RadioFoundry tools the Pi updates the radio and reads its codeplug with, and the Codeplug Editor the Pi serves to
-  # the phone. Tagged tnb-<date>-<commit>; the newest 20 are kept
+  # the phone. Tagged tropo-<date>-<commit>; the newest 20 are kept
   release:
     name: Release for the Pi
     needs: firmware
-    if: github.event_name == 'push' && github.ref == 'refs/heads/tramper-nav'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -340,7 +309,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: tramper-nav-basic-firmware
+          name: tropo-firmware
           path: out
 
       - name: The release's files
@@ -348,13 +317,13 @@ jobs:
           set -eu
           sha=$(git rev-parse --short=7 HEAD)
           day=$(TZ=Pacific/Auckland date +%Y%m%d)
-          tag="tnb-$day-$sha"
+          tag="tropo-$day-$sha"
           echo "TAG=$tag" >> "$GITHUB_ENV"
           mkdir -p rel
-          bin="rel/tramper-nav-basic-dm32-$sha.bin"
+          bin="rel/tropo-dm32-$sha.bin"
           cp out/rfoundry_dm32.bin "$bin"
           # RadioFoundry's release manifest (tools/rfoundry/rfoundry/manifest.py), so rfoundry flash takes the image as
-          # it takes one of its own releases, with what the Pi shows under "tramper"
+          # it takes one of its own releases, with what the Pi shows under "tropo"
           python3 - "$bin" "$tag" <<'PY'
           import os, subprocess, sys
           sys.path.insert(0, "tools/rfoundry")
@@ -366,7 +335,7 @@ jobs:
           when = int(subprocess.check_output(["git", "log", "-1", "--format=%ct"], text=True))
           board = boards.get("dm32")
           m = mf.generate(board, data, tag, git, file_name=os.path.basename(path))
-          m["tramper"] = {"tag": tag, "subject": subject, "committed": when}
+          m["tropo"] = {"tag": tag, "subject": subject, "committed": when}
           mf.verify(m, data, board.id)
           with open(path[:-4] + ".json", "w") as f:
               f.write(mf.dumps(m))
@@ -374,15 +343,10 @@ jobs:
           # The tools the Pi runs: the fast codeplug protocol and the classic one, the debug link, stub entry for an
           # update with no keys, Baofeng's update mode and the codec merge for a recovery, the contour map's loader
           # (topo_write.py, with iddb_read.py for the DMR ID database it leaves room for), and the board registry they
-          # share. RadioFoundry's MIT licence and authors go with them. And the calculator's profile described, for
-          # the Pi's settings page (docs/spec/ballistics.md 4.1), and the calculator itself, built for the Pi's 32-bit
-          # and 64-bit systems, so the Pi works it out while the radio is away (7.6)
-          cp out/ballistics-profile.json tools/ballistics-profile.json
-          install -m 755 out/ball-engine-armhf out/ball-engine-aarch64 tools/  # (the artifact kept no modes)
+          # share. RadioFoundry's MIT license and authors go with them
           tar --exclude=__pycache__ --exclude='*.pyc' -czf "rel/pi-tools-$sha.tar.gz" LICENSE AUTHORS \
             tools/cps_client.py tools/cps_fast.py tools/rfoundry_debug.py tools/serial_loader.py \
-            tools/hrc7000_codec.py tools/topo_write.py tools/iddb_read.py tools/rfoundry/rfoundry stub/stubtool.py \
-            tools/ballistics-profile.json tools/ball-engine-armhf tools/ball-engine-aarch64
+            tools/hrc7000_codec.py tools/topo_write.py tools/iddb_read.py tools/rfoundry/rfoundry stub/stubtool.py
 
       - name: The Codeplug Editor, as the web site builds it
         run: |
@@ -390,7 +354,7 @@ jobs:
           mkdir -p build
           python3 -m pip install -q -r site/requirements.txt
           python3 site/build.py --out build/site --repo-url "https://github.com/${{ github.repository }}" \
-            --ref tramper-nav > build/site.log 2>&1 || { tail -40 build/site.log; exit 1; }
+            --ref main > build/site.log 2>&1 || { tail -40 build/site.log; exit 1; }
           sha=$(git rev-parse --short=7 HEAD)
           tar -C build/site -czf "rel/codeplug-editor-$sha.tar.gz" codeplug/index.html static/js static/css \
             static/vendor static/img/icon.svg static/img/icon-32.png static/img/apple-touch-icon.png \
@@ -405,12 +369,12 @@ jobs:
           set -eu
           subject=$(git log -1 --format=%s)
           gh release create "$TAG" rel/* --target "$GITHUB_SHA" --latest \
-            --title "Tramper Nav Basic $TAG" \
+            --title "Tropo $TAG" \
             --notes "$subject
 
-          The DM-32UV image without the codec (the radio keeps its own), its manifest, the tools and the Codeplug Editor for the Raspberry Pi (cheeseoverdose/tramper-pi), and SHA256SUMS. Built by the Build firmware workflow from $GITHUB_SHA."
+          The DM-32UV image without the codec (the radio keeps its own), its manifest, the tools and the Codeplug Editor for the Raspberry Pi (cheeseoverdose/tropo-pi), and SHA256SUMS. Built by the Build firmware workflow from $GITHUB_SHA."
           gh release list --limit 200 --json tagName,createdAt \
-            --jq 'map(select(.tagName | startswith("tnb-"))) | sort_by(.createdAt) | reverse | .[20:] | .[].tagName' |
+            --jq 'map(select(.tagName | startswith("tropo-"))) | sort_by(.createdAt) | reverse | .[20:] | .[].tagName' |
             while read -r old; do
               echo "Removing the old release $old"
               gh release delete "$old" --cleanup-tag --yes

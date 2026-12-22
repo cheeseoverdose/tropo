@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
 # Copyright (c) 2026 The Tramper Nav Basic Authors
+# Copyright (c) 2026 The Tropo Authors
 """Write the About page's data header from a maintainers file and a platform's THIRD_PARTY list (run by make).
 
     gen_about.py MAINTAINERS platform/<platform>/THIRD_PARTY OUT.h [MORE_THIRD_PARTY ...]
 
-MAINTAINERS (Tramper Nav Basic's; RadioFoundry's are in AUTHORS, which the same format reads): one maintainer per line, "Name [CALLSIGN] <email>"; the email is not shown on the radio. THIRD_PARTY: one
+MAINTAINERS (Tropo's; RadioFoundry's are in AUTHORS, which the same format reads): one maintainer per line, "Name [CALLSIGN] <email>"; the email is not shown on the radio. THIRD_PARTY: one
 "component: license" per line; the lists after OUT.h are those of the features this build has (the makefile names
 them). In both, lines starting with # are comments. The header also gives the bytes the two
 lists take on the page, which sizes the page's text buffer. OUT.h is rewritten only when its content changes, so

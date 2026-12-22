@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // The APRS engine (docs/spec/aprs.md): who we are, where we are, when to beacon, what to send, and what was heard.
 // It runs in the radio task (aprs_tick from radio_sm_poll); the radio core does the RF part of a transmission
 // (aprs_rf_*: CSMA on the APRS frequency, keying, back to the user's channel). The UI, the debug link and the host
@@ -33,7 +34,7 @@
 #define APRS_LEVEL_DEFAULT	50
 #define APRS_TXDELAY_DEFAULT	30		// 300 ms of flags
 #define APRS_INTERVAL_DEFAULT	600		// s, when automatic beacons are turned on without SmartBeaconing
-// The Kerchunk link's channel when none was set (CONFIG_KERCHUNK_LINK, docs/spec/kerchunk-link.md): a Kerchunk Deck's
+// The Tropo link's channel when none was set (CONFIG_TROPO_LINK, docs/spec/tropo-link.md): a Tropo Deck's
 // first one
 #define APRS_LINK_HZ_DEFAULT	432650000u
 #define APRS_STATUS_MAX		40
@@ -98,12 +99,12 @@ typedef struct {
 	uint8_t wx;		// aprs_wx_t: the weather in our beacons (CONFIG_WEATHER)
 	bool wx_host;		// the weather service takes the host port instrument's readings (CONFIG_WEATHER)
 	uint8_t wx_heard;	// and which APRS stations' weather: WEATHER_APRS_* (any, our callsign's, none)
-	bool link;		// APRS on the Kerchunk link instead of AFSK (CONFIG_KERCHUNK_LINK, kerchunk-link.md)
+	bool link;		// APRS on the Tropo link instead of AFSK (CONFIG_TROPO_LINK, tropo-link.md)
 	uint32_t link_hz;	// ... on this channel
 } aprs_cfg_t;	// where our position comes from and its ambiguity: the position service's settings (position.h)
 
 void aprs_cfg_default(aprs_cfg_t *c);
-// The APRS frequency c selects (0 = none): the Kerchunk link's with the link on
+// The APRS frequency c selects (0 = none): the Tropo link's with the link on
 uint32_t aprs_cfg_freq(const aprs_cfg_t *c);
 // The AFSK APRS frequency, link or not: the region's, or the custom one (what the codeplug's APRS record holds)
 uint32_t aprs_cfg_afsk_freq(const aprs_cfg_t *c);
@@ -200,7 +201,11 @@ typedef struct {
 
 typedef struct {
 	bool can_rf;		// an FM APRS transmission could start now (nothing else on the air, no PTT, no scan ...)
+	bool can_ack;		// ... or while FM is being received too: the link's acknowledgement goes the moment a burst
+				// to us ends, before the squelch has closed (CONFIG_TROPO_LINK)
 	bool fm_rx;		// receiving FM (the receive path's audio is worth demodulating)
+	bool fm_ch;		// the channel is FM, whatever the radio does on it just now (a transmission of ours, SSTV):
+				// where the link's data mode is concerned, the radio is on that channel (CONFIG_TROPO_LINK)
 	uint32_t rx_hz;		// on this frequency: APRS receive runs only on the APRS frequency (and packet mode's)
 	bool on_dmr;		// the channel is DMR with the call stack running (digital positions can go out)
 	uint32_t own_dmr_id;
@@ -226,10 +231,14 @@ typedef struct {
 	uint8_t level;
 	const uint8_t *tones;
 	uint16_t nbits;
-	// PCM instead of the tones (the Kerchunk link's burst): the board's tx_pcm_start fill, NULL for the tones
+	// PCM instead of the tones (the Tropo link's burst): the board's tx_pcm_start fill, NULL for the tones
 	size_t (*pcm)(void *ctx, int16_t *out, size_t n, int16_t amp);
 	void *pcm_ctx;
+	bool at_once;		// no wait for a clear channel or a slot: the link's acknowledgement, due as the burst ends
 } aprs_rf_job_t;
+// The link's acknowledgement waits for the air (data mode, CONFIG_TROPO_LINK): the radio core starts it where
+// can_ack allows, not only from idle
+bool aprs_rf_ack_pending(void);
 // The radio core starts it: fills job (tones stay valid until aprs_rf_done). False: nothing after all
 bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms);
 // It went out, or not: a busy channel, or a failure (aprs_rf_result_t)
@@ -333,6 +342,22 @@ bool aprs_pkt_active(void);
 uint32_t aprs_msg_serial(void);
 #else
 static inline bool aprs_pkt_active(void) { return false; }
+#endif
+
+#if CONFIG_TROPO_LINK
+// --- The link's data mode for a computer on the cable (klink.h, docs/spec/link-data.md; the debug link's LINK) ---
+#include "klink/klink.h"
+typedef struct {
+	klink_data_status_t d;
+	bool rx;		// the link's modem listens on the channel now
+	bool on_channel;	// the radio sits on the link's channel, FM: it hears what is sent to it, and may send
+	uint32_t hz;		// the link's channel
+	char call[AX25_CALL_LEN + 4];	// our callsign with the APRS SSID ("" none set)
+	uint32_t headers, blocks, bad, sent;	// the link's counters (klink_stats_t)
+} aprs_link_status_t;
+// Any task. ask as packet mode's (APRS_PKT_ASK_*): end data mode, keep it on, or the status alone
+enum { APRS_LINK_ASK_OFF, APRS_LINK_ASK_ON, APRS_LINK_ASK_STATUS };
+void aprs_link_poll(uint8_t ask, aprs_link_status_t *st, uint32_t now_ms);
 #endif
 
 // --- The host link (aprs_host.c) ---

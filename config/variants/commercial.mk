@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
+# Copyright (c) 2026 The Tropo Authors
 ## title: Commercial
 ## summary: For business and public service radios. Leaves out amateur-only features.
 ##
@@ -12,12 +13,12 @@ CONFIG_HOTSPOT ?= n
 CONFIG_APRS ?= n
 # Satellite tracking is an amateur-radio feature
 CONFIG_SATELLITE_TLE ?= n
-# Tramper Nav Basic's SSTV pictures and packet radio are amateur modes on APRS's receive path, and its weather input
+# Tropo's SSTV pictures and packet radio are amateur modes on APRS's receive path, and its weather input
 # takes APRS weather stations too: they go with APRS
 CONFIG_SSTV ?= n
 CONFIG_PACKET ?= n
 CONFIG_WEATHER ?= n
-# Tramper Nav Basic's voice memos on FM send only in the amateur bands, with an amateur callsign's Morse ID
+# Tropo's voice memos on FM send only in the amateur bands, with an amateur callsign's Morse ID
 CONFIG_HOST_VOICE ?= n
 # ... and its data mode's datagrams only there, each beginning with an amateur callsign
 CONFIG_HOST_DGRAM ?= n

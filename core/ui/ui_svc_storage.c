@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 The Tropo Authors
 // The ui_svc.h calls storage-cps answers (docs/spec/settings-store.md, core/codeplug editing):
 //   - settings: each UI setting is read from where it is kept across power cycles. The radio core's own settings
 //     (key tones, tone volume, TX timeout, backlight time, battery saver) from radio_get_settings, which the radio
@@ -786,9 +787,6 @@ static struct {
 		contact_t contact;	// the contact editor's, at index channel (one job at a time: RAM is short)
 #endif
 		char name[CODEPLUG_NAME_LEN + 1];	// a name field's new text, UI_NAME_* in channel
-#if CONFIG_BALLISTICS
-		uint8_t ball[UI_BALL_REC_MAX];	// the calculator's profile, its length in channel
-#endif
 #if CONFIG_DMR
 		contact_t target;	// save_target_job's search: the stored contact found
 #endif
@@ -1073,67 +1071,6 @@ static void sig_change(sig_rec_t *r, uint8_t id, int32_t value)
 	}
 }
 
-#if CONFIG_BALLISTICS
-// The hunter's calculator's profile: a record key whose only home is the codeplug, as the signaling tones' (a write
-// that can't be made is a failure)
-uint16_t ui_svc_ballistics_load(uint8_t *buf, uint16_t max)
-{
-	int n = codeplug_kv_get(CODEPLUG_KEY_BALLISTICS, buf, max);
-	return n > 0 ? (uint16_t)(n < max ? n : max) : 0u;
-}
-
-static void ball_job(void *ctx)
-{
-	(void)ctx;
-	codeplug_kv_op_t op = { CODEPLUG_KEY_BALLISTICS, job.channel, job.ball };
-	if (!codeplug_kv_write(&op, 1))
-		save_failed(TRX(BALL_ERR_SAVE, "Couldn't save the ballistics profile"));
-}
-
-bool ui_svc_ballistics_save(const uint8_t *buf, uint16_t len)
-{
-	if (len == 0 || len > UI_BALL_REC_MAX || job_busy())
-		return false;
-	memcpy(job.ball, buf, len);
-	job.channel = len;
-	return storage_job_post(ball_job, NULL);
-}
-#endif
-#if CONFIG_BALL_PROFILES
-// The calculator's saved profiles: a record key each, 0x0B00 + slot, in the job's profile buffer (a record is shorter)
-uint16_t ui_svc_ball_book_load(uint8_t slot, uint8_t *buf, uint16_t max)
-{
-	if (slot >= UI_BALL_SLOTS)
-		return 0;
-	int n = codeplug_kv_get((uint16_t)(CODEPLUG_KEY_BALL_BOOK + slot), buf, max);
-	return n > 0 ? (uint16_t)(n < max ? n : max) : 0u;
-}
-
-static void book_job(void *ctx)
-{
-	(void)ctx;
-	codeplug_kv_op_t op = { (uint16_t)job.id, (uint16_t)(job.channel != 0 ? job.channel : CODEPLUG_KV_REMOVE),
-		job.channel != 0 ? job.ball : NULL };
-	if (!codeplug_kv_write(&op, 1))
-		save_failed(TRX(BALL_ERR_BOOK_SAVE, "Couldn't save the profile"));
-}
-
-bool ui_svc_ball_book_save(uint8_t slot, const uint8_t *buf, uint16_t len)
-{
-	if (slot >= UI_BALL_SLOTS || len > UI_BALL_REC_MAX || job_busy())
-		return false;
-	if (len != 0)
-		memcpy(job.ball, buf, len);
-	job.channel = len;
-	job.id = (uint32_t)CODEPLUG_KEY_BALL_BOOK + slot;
-	return storage_job_post(book_job, NULL);
-}
-
-uint8_t ui_svc_ball_book_serial(void)
-{
-	return codeplug_kv_serial();
-}
-#endif
 
 static void sig_job(void *ctx)
 {

@@ -456,10 +456,6 @@ None of them needs a correction in the driver. The HIL test (`test_fm_tx_dtmf`) 
 | system back | 1000 Hz, 1400 Hz, 60 ms each | a trunked system found again from its fallback channel ([dmr-trunking.md](dmr-trunking.md) 12.5) |
 | call alert | 1400 / 1100 Hz trill, 40 ms steps, twice with 200 ms between (680 ms) | DMR: a call alert received: the UI asks for the ring (`radio_req_beep(BEEP_CALL_ALERT)`) with the banner; also every 2 s while a Tier III individual call rings this radio ([dmr-trunking.md](dmr-trunking.md)). No setting of its own: only Tone volume 0 (or a volume of 0, where beeps follow the volume) silences the ring, so a setting meant for messages never hides a page |
 | boot | the radio ready: a slide from 1000 to 3100 Hz in 150 ms, evenly in pitch, then a 1175 Hz ding (D6) with its 2nd and 3rd overtones that rings out over 600 ms (0.75 s) | power-up: the UI asks for it as Home's first frame goes out (`radio_req_beep(BEEP_BOOT)`; at once without a display). No setting of its own: Tone volume 0 silences it |
-| shot | 300 ms of noise through a low-pass whose corner falls from 3.8 kHz to nothing as the level fades | the scope simulator fires ([ballistics.md](ballistics.md) 6): one shot, nothing else |
-| gong | a 6 ms clank of noise, then a plate's four partials at 620 Hz times 1, 1.59, 2.23 and 2.92, each ringing out at its own rate (1.8 s) | the simulator's 12 inch gong is hit: played after the bullet's flight and the sound's way back, quieter with distance (`radio_req_beep_gain`) |
-| big gong | the same at 330 Hz, ringing longer (2.6 s) | the simulator's silhouette plate is hit, the same way |
-| spray | 650 ms of noise, the low-pass corner from 3.9 to 3.3 kHz as the level fades | the simulator repaints a plate |
 | sweep | 400 ms silence, then 150 Hz to 3.8 kHz over 4 s, phase continuous | the speaker test, from the debug link only (op 22, which can delay it); `test_speaker_sweep` measures the speaker's response and whether the audio path plays it whole |
 
 The four tones with a settings area key (`radio_tone_rows` in `core/radio/radio_keys.h`,

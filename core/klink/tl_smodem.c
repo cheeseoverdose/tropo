@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The Kerchunk Deck Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 #include "tl_smodem.h"
 #include <string.h>
 

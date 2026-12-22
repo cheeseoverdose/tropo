@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // The radio's own settings, kept across power cycles (docs/spec/settings-store.md): where the radio was (zone,
 // channel, VFO), the VFO's settings and the user's preferences. Stored as versioned records appended to a ring of
 // flash sectors (board.flash->map settings area): a record is valid only once its commit word is programmed, so a
@@ -266,7 +267,7 @@ typedef struct {
 	// Where the radio's weather comes from, SETTINGS_WX_* (weather.md 2; appended: 0, an older record, takes the
 	// instrument on the host port and any APRS station's)
 	uint8_t wx_src;
-	// APRS on the Kerchunk link instead of AFSK (aprs.md 11, kerchunk-link.md; was reserved12[0]: an older record
+	// APRS on the Tropo link instead of AFSK (aprs.md 11, tropo-link.md; was reserved12[0]: an older record
 	// reads 0, AFSK), then two reserved bytes
 	uint8_t aprs_link;
 	uint8_t reserved12[2];

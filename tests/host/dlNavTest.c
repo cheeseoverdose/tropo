@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // The debug link's navigation copy (core/debuglink/debuglink_nav.c, docs/spec/debuglink.md 3.31) on the navigation core
 // and simulated NOR: INFO against the view, the whole track paged oldest first against the reader the screens use, a
 // copy that carries on from its last place (new points only), places the track no longer holds (the ring come round,
@@ -373,14 +374,14 @@ static bool keep_wpt(const nav_wpt_t *w, void *ctx)
 static void test_waypoints(void)
 {
 	fresh(&map);
-	// 100 waypoints with names of every length, a few with the hunter's symbols, then a few deleted
+	// 100 waypoints with names of every length, a few with a symbol byte set, then a few deleted
 	walk(20);
 	for (int i = 0; i < 100; i++) {
 		char name[NAV_NAME_LEN + 1];
 		snprintf(name, sizeof name, "%.*s", 1 + i % NAV_NAME_LEN, "ABCDEFGHIJ");
 		int32_t lat, lon;
 		nav_move(LAT0, LON0, i * 1000, -i * 500, &lat, &lon);
-		uint8_t sym = i % 10 == 3 ? NAV_SYM_TARGET : i % 10 == 4 ? NAV_SYM_SHOT : NAV_SYM_NONE;
+		uint8_t sym = i % 10 == 3 ? 1u : i % 10 == 4 ? 2u : NAV_SYM_NONE;	// a symbol byte is copied as stored
 		CHECK(navigate_mark_sym(false, lat, lon, name, sym) != 0);
 		navigate_poll(now);
 	}

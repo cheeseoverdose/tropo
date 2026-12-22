@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // The APRS engine (aprs.h): the settings, the beacon triggers and the view. What a beacon is sent with is a backend's:
 // AX.25 / AFSK on FM (aprs_ax25.c, CONFIG_APRS_AFSK) and position reports over DMR (aprs_dmr.c, CONFIG_APRS_DMR);
 // either works without the other. The state and its lock are in aprs_int.h. Settings and codeplug reads take the
@@ -102,7 +103,7 @@ static void cfg_from_settings(const settings_t *s, aprs_cfg_t *c)
 	c->wx_host = (s->wx_src & SETTINGS_WX_NO_HOST) == 0;
 	uint8_t heard = (uint8_t)((s->wx_src & SETTINGS_WX_HEARD_MASK) >> SETTINGS_WX_HEARD_SHIFT);
 	c->wx_heard = heard <= 2u ? heard : 0;
-	c->link = CONFIG_KERCHUNK_LINK && s->aprs_link == 1u;	// a build without the link keeps AFSK
+	c->link = CONFIG_TROPO_LINK && s->aprs_link == 1u;	// a build without the link keeps AFSK
 	c->link_hz = s->aprs_link_hz != 0 ? s->aprs_link_hz : APRS_LINK_HZ_DEFAULT;
 }
 
@@ -466,7 +467,7 @@ void aprs_set_cfg(const aprs_cfg_t *c, uint32_t now_ms)
 	if (v.level > 100) {
 		v.level = APRS_LEVEL_DEFAULT;
 	}
-	v.link = CONFIG_KERCHUNK_LINK && v.link;
+	v.link = CONFIG_TROPO_LINK && v.link;
 	if (v.link_hz == 0) {
 		v.link_hz = APRS_LINK_HZ_DEFAULT;
 	}

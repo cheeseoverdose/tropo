@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 The Tramper Nav Basic Authors -->
+<!-- Copyright (c) 2026 The Tropo Authors -->
 
 # Packet radio
 
@@ -86,7 +87,7 @@ number). The computer reads the list, sends, marks read and deletes through PKT 
 A computer that keeps packet mode on asks POLL at least every 30 s and READ often while frames come. It runs AX.25 2.2
 itself: connected mode (SABM, UA, DISC, DM, I, RR, RNR, REJ; modulo 8; a window and frame length that fit the radio's
 queue of two frames and its 328 bytes), unproto frames, a mailbox others can connect to, and APRS messages through
-the radio's own list. The Tramper Pi kit (a Raspberry Pi on the cable, with a panel for a phone) is one.
+the radio's own list. The Tropo Pi kit (a Raspberry Pi on the cable, with a panel for a phone) is one.
 
 ## 6. Tests
 

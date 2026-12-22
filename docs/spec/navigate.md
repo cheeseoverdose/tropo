@@ -64,7 +64,7 @@ its next pass (100 ms).
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 1 | State: `0xFF` empty, `0xA5` used, `0x00` deleted. Programmed last |
-| 1 | 1 | Symbol: `0xFF` none, 1 a target, 2 the place a shot was taken from (the hunter's calculator's marks) |
+| 1 | 1 | Symbol: `0xFF` none. This firmware sets no other and draws every waypoint alike; a value found (from the firmware this grew from) is kept as it is and copied with the waypoint |
 | 2 | 2 | Number, 1 to 999 |
 | 4 | 12 | Name, NUL padded (10 characters shown) |
 | 16 | 4 | Latitude, 10^-7 degrees |
@@ -149,7 +149,7 @@ and written a few bytes at a time, never as one 128-byte buffer: the UI reads th
 | 97 | 1 | APRS range, tens of km: 1 to 25 (another value, in a record from before it: 1) |
 | 98 | 1 | APRS heard: 1 Simplex (0, or `0xFF` from before it: All) |
 | 99 | 1 | Old APRS tracks: 1 on (0, or `0xFF` from before it: off) |
-| 100 | 1 | Hunt marks: 1 hidden (0, or `0xFF` from before it: shown) |
+| 100 | 1 | Not used (the firmware this grew from kept a setting here): left as found |
 | 101 | 1 | Contour lines: 1 off (0, or `0xFF` from before it: on) |
 | 102 | 1 | Map names: 1 off (0, or `0xFF` from before it: on) |
 | 124 | 4 | CRC-32 of bytes 0 to 123 |
@@ -267,7 +267,7 @@ the points are still there. A failed write ends them (`NAV_ERR_STORE`).
 | `nav-course` | Follow, Follow in reverse, Add waypoint, Rename, Delete, then its waypoints in order with the way from the one before | digits or OK; OK on a waypoint: its actions |
 | `nav-course-pt` | Move up, Move down, Take out of the course, Go to | digits or OK |
 | `nav-pick` | The waypoints, nearest first, to add one to the course | OK: add it at the end |
-| `nav-settings` | North (true, magnetic), Magnetic variation, Map up (north, track), Auto zoom, Time zone (`Not set` at first; `NZ time` in a `CONFIG_NAV_NZ` build, section 8), Track spacing, APRS stations (on, off; dimmed in an area with no room for the log), APRS heard (All, Simplex), APRS range (10 to 100 km in steps of 10, then 150, 200 and 250 km; 10 at first), Old APRS tracks (off: the last day's; on: every position logged). The last three are dimmed, and refused with "APRS stations off", while APRS stations is off. With the hunter's calculator, Hunt marks (shown, hidden). With `CONFIG_NAV_BASEMAP`, Map names (on, off: the basemap's towns', peaks' and huts' names, 7.4). With `CONFIG_NAV_TOPO`, Contour lines (on, off; `Not loaded`, dimmed and refused with "No height map in this radio", while the flash holds no height file), the last row | OK: change; on the variation, the time zone, the spacing and the range Up / Down change and OK ends |
+| `nav-settings` | North (true, magnetic), Magnetic variation, Map up (north, track), Auto zoom, Time zone (`Not set` at first; `NZ time` in a `CONFIG_NAV_NZ` build, section 8), Track spacing, APRS stations (on, off; dimmed in an area with no room for the log), APRS heard (All, Simplex), APRS range (10 to 100 km in steps of 10, then 150, 200 and 250 km; 10 at first), Old APRS tracks (off: the last day's; on: every position logged). The last three are dimmed, and refused with "APRS stations off", while APRS stations is off. With `CONFIG_NAV_BASEMAP`, Map names (on, off: the basemap's towns', peaks' and huts' names, 7.4). With `CONFIG_NAV_TOPO`, Contour lines (on, off; `Not loaded`, dimmed and refused with "No height map in this radio", while the flash holds no height file), the last row | OK: change; on the variation, the time zone, the spacing and the range Up / Down change and OK ends |
 | `nav-memory` | Settings > My radio > Memory: what is free (waypoints and courses left, the track's free share and about how far it logs at its spacing), and the APRS log's free share; then Delete waypoints (the courses go too), Delete courses, Delete track, Delete APRS tracks | digits or OK: each asks first |
 | `nav-full` | The alert when nearly full: the track log or the APRS log at 99% of what it holds, or 495 of the 500 waypoints. Do not delete (first), a dim line under it with what that leaves (the track writes over its oldest points; marking stops at 500), Delete old track (`navigate_track_trim`), Delete old waypoints (`navigate_wpt_trim`), Delete old APRS (`navigate_aprs_trim`), Delete all (asks first; the APRS log too) | digits or OK; Back: do not delete |
 | `nav-confirm` | Yes / No for Clear track, Reset trip, Delete, and Memory's and the alert's deletes; No is first | |
@@ -298,13 +298,6 @@ name goes), 5 puts the map back on the radio (still the heard map), Back returns
 only map with the other stations heard on APRS (below); the station's own callsign is left off them while the crosshair
 names it. The navigation map's page and place wait under it: the next navigation map on top (Back down to one, or one
 opened from the menu) has them as they were, with "5 to recenter" if it was moved.
-
-The hunter's calculator's marks (Mark target on map, [ballistics 7](ballistics.md#7-calculator)) are waypoints with a
-symbol: a target is drawn as a ring with a crosshair, the place the shot was taken from as a small triangle, both in red,
-with their names. Each shot is joined to its target (the target marked last before it: a shot is stored after its
-target) by a red line, and the distance between them is written beside its middle (right, left, above or below, where
-no other text is). Up to 16 such marks are joined. With Hunt marks hidden, they are left off the map; they are still
-waypoints, in the lists and for Range from map.
 
 With APRS stations on (2.5), the heard map draws the last day of the log (all of it with Old APRS tracks); the
 navigation map never does, so its waypoints and the land stay clear. Each station's
@@ -744,12 +737,11 @@ so no corner is ever on a line. The base tile leaves out the squares a drawn fin
 
 A 16-color panel has room for the lines' two colors only if the header's text leaves it: `nav_draw` gives the map's
 own colors their palette entries before anything is drawn (`map_reserve`, `gfx_reserve`: the track's, the
-waypoints', the water's two, the APRS stations' when they are on, the hunt marks' when the last frame had some, the
-lines' two when a file is there). The text's anti-aliased edges take the entries left, or the nearest shade.
+waypoints', the water's two, the APRS stations' when they are on, the lines' two when a file is there). The text's anti-aliased edges take the entries left, or the nearest shade.
 
 While lines are drawn (a block of the file is on the plot), every name on the map is on a plate of the background
-a pixel wider each side, as the APRS callsigns always are: the waypoints' names, the hunt marks' distances, the
-basemap's names and spot heights. Without the plate the lines run through the letters.
+a pixel wider each side, as the APRS callsigns always are: the waypoints' names, the basemap's names and spot
+heights. Without the plate the lines run through the letters.
 
 The settings' Contour lines (2.4 byte 101, section 5) turns them off.
 

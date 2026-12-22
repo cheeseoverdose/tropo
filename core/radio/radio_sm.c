@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // The radio core's state machine: channel / zone / VFO selection, software squelch, PTT checks and the TX timer,
 // and the everyday features around them (docs/spec/radio-features.md): scan, busy channel lockout, roger beep and
 // 1750 Hz burst, VOX, beeps, the battery monitor and receiver battery saving.
@@ -6083,9 +6084,13 @@ void radio_sm_shown_view(const radio_sm_t *sm, radio_view_t *v) { (void)sm; (voi
 #define APRS_KEYUP_MS		25	// carrier up before the tones (the preamble flags follow)
 #define APRS_SEND_MAX_MS	6000u	// longer than any tone buffer (4096 symbols = 3.4 s) or link burst (5.4 s)
 
-static bool aprs_can_start(const radio_sm_t *sm)
+// rx_too: also while FM is being received (the link's acknowledgement, due the moment the burst to us ends: the
+// squelch hasn't closed yet, and waiting for it would lose the sender's patience)
+static bool aprs_can_start_in(const radio_sm_t *sm, bool rx_too)
 {
-	if (sm->aprs_phase != APRS_RF_OFF || sm->ptt || sm->hotspot || (sm->view.state != RS_IDLE && !(sm->view.state == RS_RX && bcast_listening(sm))) ||
+	bool busy = sm->view.state != RS_IDLE &&
+		    !(sm->view.state == RS_RX && (bcast_listening(sm) || (rx_too && sm->board_mode == RADIO_MODE_FM)));
+	if (sm->aprs_phase != APRS_RF_OFF || sm->ptt || sm->hotspot || busy ||
 	    sm->view.monitor || sm->power_off_req || sm->set.tx_inhibit || sm->batt.level == BATT_CRITICAL || board.afsk == NULL ||
 	    board.afsk->tx_start == NULL) {
 		return false;
@@ -6143,6 +6148,11 @@ static bool aprs_can_start(const radio_sm_t *sm)
 	}
 #endif
 	return true;
+}
+
+static bool aprs_can_start(const radio_sm_t *sm)
+{
+	return aprs_can_start_in(sm, false);
 }
 
 // Back to the user's channel; how it ended for the engine
@@ -6220,16 +6230,20 @@ static void aprs_rf_service(radio_sm_t *sm, const radio_status_t *st, uint32_t n
 			aprs_rf_end(sm, APRS_RF_BUSY, now_ms);
 			return;
 		}
-		if (now_ms - sm->aprs_ms < APRS_SETTLE_MS + APRS_SLOT_MS) {
-			return;
-		}
-		sm->aprs_ms = now_ms - APRS_SETTLE_MS;	// the next check a slot later
-		if (st->noise < radio_sm_squelch_open_below(RADIO_SQUELCH_DEFAULT)) {
-			return;		// a carrier: wait
-		}
-		sm->aprs_rand = sm->aprs_rand * 1103515245u + 12345u;
-		if ((sm->aprs_rand >> 24) > APRS_PERSIST) {
-			return;		// clear, but not our turn this slot
+		// The link's acknowledgement goes at once: its turn is the moment the burst it answers ends, and the
+		// carrier still seen is that burst's own tail
+		if (!sm->aprs_job.at_once) {
+			if (now_ms - sm->aprs_ms < APRS_SETTLE_MS + APRS_SLOT_MS) {
+				return;
+			}
+			sm->aprs_ms = now_ms - APRS_SETTLE_MS;	// the next check a slot later
+			if (st->noise < radio_sm_squelch_open_below(RADIO_SQUELCH_DEFAULT)) {
+				return;		// a carrier: wait
+			}
+			sm->aprs_rand = sm->aprs_rand * 1103515245u + 12345u;
+			if ((sm->aprs_rand >> 24) > APRS_PERSIST) {
+				return;		// clear, but not our turn this slot
+			}
 		}
 		sm->aprs_phase = APRS_RF_KEYUP;		// before tx(): aprs_rf_end unkeys from here on
 		sm->aprs_ms = now_ms;
@@ -6252,7 +6266,7 @@ static void aprs_rf_service(radio_sm_t *sm, const radio_status_t *st, uint32_t n
 		if (now_ms - sm->aprs_ms < APRS_KEYUP_MS) {
 			return;
 		}
-		// The tones, or PCM the job makes as it goes (a Kerchunk link burst) on the same path
+		// The tones, or PCM the job makes as it goes (a Tropo link burst) on the same path
 		const aprs_rf_job_t *j = &sm->aprs_job;
 		bool started = j->pcm != NULL ?
 			board.afsk->tx_pcm_start != NULL && board.afsk->tx_pcm_start(j->pcm, j->pcm_ctx, j->level) :
@@ -6297,8 +6311,10 @@ static void aprs_poll(radio_sm_t *sm, uint32_t now_ms)
 	memset(&r, 0, sizeof(r));
 #if CONFIG_APRS_AFSK
 	r.can_rf = aprs_can_start(sm);
+	r.can_ack = aprs_can_start_in(sm, true);
 	r.fm_rx = sm->aprs_phase == APRS_RF_OFF && sm->view.ch.mode == RADIO_MODE_FM && !sm->hotspot &&
 		  sm->view.state != RS_TX && !sstv_rx_wanted();	// the SSTV screen takes the receive audio
+	r.fm_ch = sm->view.ch.mode == RADIO_MODE_FM && !sm->hotspot;
 	r.rx_hz = sm->view.ch.rx_hz;
 #endif
 #if CONFIG_PACKET
@@ -6314,7 +6330,7 @@ static void aprs_poll(radio_sm_t *sm, uint32_t now_ms)
 #endif
 	aprs_tick(&r, now_ms);
 #if CONFIG_APRS_AFSK
-	if (r.can_rf && aprs_rf_pending()) {
+	if ((r.can_rf && aprs_rf_pending()) || (r.can_ack && aprs_rf_ack_pending())) {
 		aprs_rf_start(sm, now_ms);
 	}
 #endif

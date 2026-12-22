@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // Inside the UI: the navigation stack, the screen table and the helpers the screens share (ui_app.c, ui_menus.c,
 // ui_find.c). Not for other packages.
 #ifndef UI_NAV_H
@@ -59,23 +60,12 @@ typedef enum {
 	SCR_NAV, SCR_NAV_MENU, SCR_NAV_WPTS, SCR_NAV_WPT, SCR_NAV_PICK, SCR_NAV_COURSES, SCR_NAV_COURSE, SCR_NAV_COURSE_PT,
 	SCR_NAV_SETTINGS, SCR_NAV_MEMORY, SCR_NAV_FULL, SCR_NAV_CONFIRM,
 #endif
-#if CONFIG_BALLISTICS
-	// The hunter's calculator (ui_ballistics.c, docs/spec/ballistics.md 7): the solution and the profile's rows; the
-	// rifle, the weather, the wind, the scope; a value picked from a list (arg: which); the dope chart's range and the
-	// chart; the scope simulator (ui_scope.c) and its menu; Coriolis (the earth's turn)
-	SCR_BALL, SCR_BALL_RIFLE, SCR_BALL_WEATHER, SCR_BALL_WIND, SCR_BALL_SCOPE, SCR_BALL_PICK, SCR_BALL_DOPESET,
-	SCR_BALL_DOPE, SCR_SCOPE, SCR_SCOPE_MENU, SCR_BALL_CORI,
-#if CONFIG_BALL_PROFILES
-	// its saved profiles (docs/spec/ballistics.md 4.2): the list, a profile's page (arg: its slot), yes or no
-	SCR_BALL_BOOK, SCR_BALL_ENTRY, SCR_BALL_ASK,
-#endif
-#endif
 #if CONFIG_SSTV
 	SCR_SSTV,			// Tools > SSTV: a picture received or sent on the FM channel (ui_sstv.c, sstv.md 5)
 	SCR_SSTV_SEND,			// a test pattern to send, its mode (docs/spec/sstv.md 6.1)
 #endif
 #if CONFIG_WEATHER
-	SCR_WEATHER,			// Tools > Weather: the reading alone (ui_weather.c, docs/spec/weather.md 3.3)
+	SCR_WEATHER,			// Weather: the reading and its sources (ui_weather.c, docs/spec/weather.md 3.2)
 #endif
 	SCR_COUNT
 } ui_scr_t;
@@ -119,19 +109,12 @@ void ui_navigate_reset(void);	// at ui_app_init: the nearly full alert can come 
 // by the crosshair (docs/spec/navigate.md 5)
 void ui_navigate_show(int32_t lat, int32_t lon, const char *name);
 #endif
-#if (CONFIG_NAVIGATE || CONFIG_BALL_PROFILES) && CONFIG_CHANNEL_EDIT
+#if CONFIG_NAVIGATE && CONFIG_CHANNEL_EDIT
 // The name editor (SCR_TEXT, ui_menus.c) on target (max characters); done runs once the text is kept: a waypoint's or
-// a course's name, a saved ballistics profile's
+// a course's name
 void ui_menus_name_text(char *target, uint8_t max, void (*done)(void));
 #endif
 
-#if CONFIG_BALLISTICS
-// The hunter's calculator (ui_ballistics.c): once a pass (true: draw again)
-bool ui_ballistics_tick(uint32_t now_ms);
-void ui_ballistics_reset(void);	// at ui_app_init: the profile is read again when it is next wanted
-// The simulator's Eliminator (CONFIG_BALLISTICS_SIM): its reading, m (0 none, -1 RANGE ERROR, -2 TOO FAR)
-int32_t ui_scope_lrf(void);
-#endif
 
 #if CONFIG_SSTV
 // SSTV (ui_sstv.c): once a pass; true: draw again (rows of the picture waiting)

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // Navigation, eTrex and Instinct style (docs/spec/navigate.md 6). SCR_NAV has four pages: Map, Pointer, Trip and
 // Elevation, turned with Left / Right or the knob (the digits 1-4 go to one). OK marks a waypoint where the radio is (a
 // long OK names it first), # opens the navigation menu.
@@ -799,76 +800,7 @@ typedef struct {
 	const nav_target_t *t;
 	color_t c;
 	bool labels;	// the second pass: the names, over every square (a square drawn after a name would cut it)
-	bool hunt_hidden;	// the hunter's calculator's targets and shots left off
 } wpt_draw_t;
-
-static color_t hunt_color(void)
-{
-	return plain() ? ui_col.fg : light_bg() ? RGB565(0xC0, 0x10, 0x10) : RGB565(0xFF, 0x50, 0x40);
-}
-
-#if CONFIG_BALLISTICS
-// The hunter's calculator's marks (Mark target on map, docs/spec/navigate.md 2.6): each shot joined to its target,
-// the distance between them over the line. In RAM, not on the UI task's stack
-#define HUNT_MAX	16
-static struct {
-	int32_t lat, lon;
-	uint16_t number;
-	uint8_t symbol;
-} hunt[HUNT_MAX];
-static uint8_t hunt_n;
-
-static bool hunt_add(const nav_wpt_t *w, void *ctx)
-{
-	(void)ctx;
-	if ((w->symbol == NAV_SYM_TARGET || w->symbol == NAV_SYM_SHOT) && hunt_n < HUNT_MAX) {
-		hunt[hunt_n].lat = w->lat;
-		hunt[hunt_n].lon = w->lon;
-		hunt[hunt_n].number = w->number;
-		hunt[hunt_n].symbol = w->symbol;
-		hunt_n++;
-	}
-	return true;
-}
-
-// Each shot's target: the one marked just before it (a shot is stored after its target)
-static void hunt_lines(const proj_t *pj)
-{
-	hunt_n = 0;
-	(void)ui_svc_nav_wpt_each(hunt_add, NULL);
-	const font_t *f = ui_layout.tiny;
-	for (uint8_t i = 0; i < hunt_n; i++) {
-		if (hunt[i].symbol != NAV_SYM_SHOT)
-			continue;
-		int8_t t = -1;
-		for (uint8_t j = 0; j < hunt_n; j++)
-			if (hunt[j].symbol == NAV_SYM_TARGET && hunt[j].number < hunt[i].number &&
-			    (t < 0 || hunt[j].number > hunt[t].number))
-				t = (int8_t)j;
-		if (t < 0)
-			continue;
-		int32_t sx, sy, tx, ty;
-		project(pj, hunt[i].lat, hunt[i].lon, &sx, &sy);
-		project(pj, hunt[t].lat, hunt[t].lon, &tx, &ty);
-		seg(sx, sy, tx, ty, hunt_color(), 0);
-		char d[12];
-		sbuf_t b;
-		sb_init(&b, d, sizeof d);
-		sb_dist(&b, nav_distance_m(hunt[i].lat, hunt[i].lon, hunt[t].lat, hunt[t].lon));
-		// beside the line's middle: right, left, above, below, where no other text is
-		int dw = gfx_text_width(f, d), mx = (int)((sx + tx) / 2), my = (int)((sy + ty) / 2);
-		for (int k = 0; k < 4; k++) {
-			int lx = k == 0 ? mx + 4 : k == 1 ? mx - 4 - dw : mx - dw / 2;
-			int ly = k < 2 ? my - f->h / 2 : k == 2 ? my - f->h - 3 : my + 3;
-			if (take(lx, ly, dw, f->h)) {
-				map_plate(f, lx, ly, dw);
-				gfx_text(f, lx, ly, d, hunt_color());
-				break;
-			}
-		}
-	}
-}
-#endif
 
 static bool wpt_draw(const nav_wpt_t *w, void *ctx)
 {
@@ -881,27 +813,13 @@ static bool wpt_draw(const nav_wpt_t *w, void *ctx)
 	bool hl = (d->t->kind == NAV_TARGET_WPT && w->number == d->t->number) ||
 		  (d->t->kind == NAV_TARGET_COURSE && w->lat == d->t->lat && w->lon == d->t->lon);
 	int s = hl ? 4 : 3;
-	bool hunt_mark = w->symbol == NAV_SYM_TARGET || w->symbol == NAV_SYM_SHOT;
-	if (hunt_mark && d->hunt_hidden)
-		return true;
 	if (!d->labels) {
-		if (w->symbol == NAV_SYM_TARGET) {
-			// a target: a ring and its crosshair, as through a scope
-			circle((int)x, (int)y, 5, hunt_color());
-			gfx_hline((int)x - 7, (int)y, 15, hunt_color());
-			gfx_vline((int)x, (int)y - 7, 15, hunt_color());
-		} else if (w->symbol == NAV_SYM_SHOT) {
-			// where the shot was taken from: a small triangle
-			tri((int)x, (int)y - 5, (int)x - 4, (int)y + 3, (int)x + 4, (int)y + 3, hunt_color());
-		} else {
-			gfx_fill((int)x - s, (int)y - s, 2 * s + 1, 2 * s + 1, d->c);
-		}
+		// every waypoint is a square, whatever symbol byte it was stored with (navigate.h)
+		gfx_fill((int)x - s, (int)y - s, 2 * s + 1, 2 * s + 1, d->c);
 		if (hl)
 			gfx_rect((int)x - s - 2, (int)y - s - 2, 2 * s + 5, 2 * s + 5, d->c);
 		return true;
 	}
-	if (hunt_mark)
-		s = 6;
 	// The name to the right, the left, above or below, where no other text is
 	const font_t *f = ui_layout.tiny;
 	int tw = gfx_text_width(f, w->name), cx = (int)x, cy = (int)y;
@@ -1953,11 +1871,7 @@ static void draw_map(const nav_view_t *v, int y)
 	bool heard = v->set.aprs && heard_map();	// the stations heard: on the heard map only
 	if (heard)
 		aprs_overlay(v, &pj, rot, false);	// other stations' tracks under the waypoints
-	wpt_draw_t wd = { &pj, &v->target, wpt_color(), false, v->set.hunt_hidden };
-#if CONFIG_BALLISTICS
-	if (!v->set.hunt_hidden)
-		hunt_lines(&pj);	// under the marks
-#endif
+	wpt_draw_t wd = { &pj, &v->target, wpt_color(), false };
 	(void)ui_svc_nav_wpt_each(wpt_draw, &wd);
 	// Where the stations are now, over the waypoints, and their callsigns. Up close there is room for every name: the
 	// waypoints' go first. From 2 km out the waypoints crowd round the radio, and the callsigns go first, so each
@@ -2895,7 +2809,7 @@ static __attribute__((noinline)) void draw_aprs(const nav_view_t *v, int y)
 
 // The map's own colors, in the palette before any text (a 16-color panel: gfx_reserve): the header's anti-aliased
 // edges then take the entries left and not those the marks drawn last need. Only what this frame may draw: the
-// hunt marks when the last frame found some, the contour lines at the scale the last frame had
+// contour lines at the scale the last frame had
 static void map_reserve(const nav_view_t *v)
 {
 	gfx_reserve(track_color());
@@ -2906,10 +2820,6 @@ static void map_reserve(const nav_view_t *v)
 #endif
 	if (heard_map())
 		gfx_reserve(aprs_color());	// the stations heard, and the name by the crosshair
-#if CONFIG_BALLISTICS
-	if (hunt_n != 0 && !v->set.hunt_hidden)
-		gfx_reserve(hunt_color());
-#endif
 #if CONFIG_NAV_TOPO
 	if (!v->set.topo_hidden && zoom_m[zoom_shown] <= TOPO_SCALE_MAX && topo_open(NULL)) {
 		gfx_reserve(topo_color(false));
@@ -3960,9 +3870,9 @@ const ui_scr_def_t ui_nav_course_pt_screen = {
 // spacing, other stations heard on APRS (on the map or not, which, how far from the radio, how long ago), and what
 // the map shows ---
 
-// ST_HUNT: with the hunter's calculator; ST_NAMES: with the basemap; ST_TOPO: with the height grids, the last row
+// ST_NAMES: with the basemap; ST_TOPO: with the height grids, the last row
 enum { ST_NORTH, ST_VARIATION, ST_MAP, ST_AUTO_ZOOM, ST_ZONE, ST_LOG, ST_APRS, ST_APRS_HEARD, ST_APRS_RANGE,
-	ST_APRS_OLD, ST_HUNT, ST_NAMES, ST_TOPO, ST_COUNT };
+	ST_APRS_OLD, ST_NAMES, ST_TOPO, ST_COUNT };
 static int8_t st_edit = -1;	// the row Up / Down change now (-1: none)
 
 // APRS stations on (and room for their log): APRS heard, APRS range and Old APRS tracks are theirs
@@ -3974,8 +3884,7 @@ static bool aprs_on(const nav_view_t *v)
 // A row the build has
 static bool st_there(uint16_t r)
 {
-	return (r != ST_HUNT || CONFIG_BALLISTICS) && (r != ST_NAMES || CONFIG_NAV_BASEMAP) &&
-	       (r != ST_TOPO || CONFIG_NAV_TOPO);
+	return (r != ST_NAMES || CONFIG_NAV_BASEMAP) && (r != ST_TOPO || CONFIG_NAV_TOPO);
 }
 
 static uint16_t st_count(void)
@@ -4002,7 +3911,7 @@ static void st_item(uint16_t i, ui_item_t *it)
 		TRN(NAV_ROW_MAP_UP, "Map up"), TRN(NAV_ROW_AUTO_ZOOM, "Auto zoom"), TRN(NAV_ROW_TIME_ZONE, "Time zone"),
 		TRN(NAV_ROW_TRACK_SPACING, "Track spacing"), TRN(NAV_ROW_APRS_STATIONS, "APRS stations"),
 		TRN(NAV_ROW_APRS_HEARD, "APRS heard"), TRN(NAV_ROW_APRS_RANGE, "APRS range"),
-		TRN(NAV_ROW_OLD_APRS, "Old APRS tracks"), TRX(NAV_ROW_HUNT_MARKS, "Hunt marks"),
+		TRN(NAV_ROW_OLD_APRS, "Old APRS tracks"),
 		TRN(NAV_ROW_MAP_NAMES, "Map names"), TRN(NAV_ROW_CONTOURS, "Contour lines"),
 	};
 	item_num_set(it, (uint16_t)(i + 1u));
@@ -4059,9 +3968,6 @@ static void st_item(uint16_t i, ui_item_t *it)
 		sb_str(&b, v.set.aprs_old ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
 		if (!aprs_on(&v))
 			it->flags |= UI_ITEM_DIM;
-		break;
-	case ST_HUNT:
-		sb_str(&b, v.set.hunt_hidden ? tr(TRX(NAV_VALUE_HIDDEN, "Hidden")) : tr(TRX(NAV_VALUE_SHOWN, "Shown")));
 		break;
 	case ST_NAMES:
 		sb_str(&b, v.set.names_hidden ? TR(VALUE_OFF, "Off") : TR(VALUE_ON, "On"));
@@ -4148,11 +4054,6 @@ static void st_select(uint16_t i, bool hold)
 		s.topo_hidden = !s.topo_hidden;
 		break;
 #endif
-	case ST_HUNT:
-		s.hunt_hidden = !s.hunt_hidden;
-		ui_toast(s.hunt_hidden ? tr(TRX(NAV_TOAST_HUNT_HIDDEN, "Hunt marks hidden")) :
-			 tr(TRX(NAV_TOAST_HUNT_SHOWN, "Hunt marks on the map")));
-		break;
 	case ST_NAMES:
 		s.names_hidden = !s.names_hidden;	// the towns', peaks' and huts' names; the symbols and heights stay
 		ui_toast(s.names_hidden ? TR(NAV_TOAST_NAMES_OFF, "Map names off") :

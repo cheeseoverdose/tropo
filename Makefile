@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
 # Copyright (c) 2026 The Tramper Nav Basic Authors
+# Copyright (c) 2026 The Tropo Authors
 ## Firmware build, one tree for every radio:
 ##
 ##   make BOARD=<radio>         -> build/<radio>/rfoundry_<radio>.{elf,bin,map}, plus rfoundry_<radio>_codec.bin when the
@@ -148,9 +149,6 @@ endif
 ifeq ($(CONFIG_NAVIGATE),y)
 CORE_DIRS += core/navigate
 endif
-ifeq ($(CONFIG_BALLISTICS),y)
-CORE_DIRS += core/ballistics
-endif
 ifeq ($(CONFIG_SSTV),y)
 CORE_DIRS += core/sstv
 endif
@@ -160,7 +158,7 @@ endif
 ifeq ($(CONFIG_WEATHER),y)
 CORE_DIRS += core/weather
 endif
-ifeq ($(CONFIG_KERCHUNK_LINK),y)
+ifeq ($(CONFIG_TROPO_LINK),y)
 CORE_DIRS += core/klink
 endif
 ifeq ($(CONFIG_SNMP),y)
@@ -180,10 +178,6 @@ APP_DIRS := $(CORE_DIRS) $(PLATFORM_DIRS) $(BOARD_DIRS)
 # Sorted: the link order steers LTO's code, and $(wildcard)'s order depends on the make (gotchas 13.10)
 APP_SRC := $(foreach d,$(APP_DIRS),$(sort $(wildcard $(d)/*.c)))
 APP_ASM := $(foreach d,$(APP_DIRS),$(sort $(wildcard $(d)/*.S)))
-# The hunter's calculator without navigation: the geometry it shares (core/navigate is globbed with navigation)
-ifeq ($(CONFIG_BALLISTICS)$(CONFIG_NAVIGATE),yn)
-APP_SRC += core/navigate/nav_geo.c
-endif
 # The stub entry without the debug link: its listener uses the debug link's framing (dl_frame.c, no RTOS or board)
 ifeq ($(CONFIG_STUB_ENTRY)$(CONFIG_DEBUGLINK),yn)
 APP_SRC += core/debuglink/dl_frame.c

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 The Tropo Authors
 // Beeps and alert tones (docs/spec/radio-features.md 4): short tone patterns synthesized as 8 kHz PCM and played
 // through the board's PCM audio (hal_audio_t), so they follow the volume knob like received audio does.
 //
@@ -35,10 +36,6 @@ typedef enum {
 	BEEP_SYSTEM_BACK,	// a trunked system found again, the radio back on it from its fallback channel
 	BEEP_CALL_ALERT,	// DMR: a call alert paged this radio (the UI asks for it)
 	BEEP_BOOT,		// power-up: a zip and a ding as Home first shows (the UI asks for it)
-	BEEP_SHOT,		// a rifle shot: a burst of noise whose pitch and level fall away (the scope simulator)
-	BEEP_GONG,		// a small steel plate struck: a clank, then the plate rings (the simulator's gong)
-	BEEP_GONG_BIG,		// a big steel plate: lower, and it rings longer (the simulator's silhouette)
-	BEEP_SPRAY,		// a spray can's hiss (the simulator repaints a plate)
 	BEEP_MENU,		// a key opened a menu, a list or a page: a bright blip sliding up a fifth (the UI asks for it)
 	BEEP_BACK,		// a key went back out of one: a click, a sharper click and a short rush, like a switch (the UI)
 	BEEP_COUNT
@@ -66,12 +63,8 @@ typedef struct {
 // keeps each pulse on one sample, the brightest; between, a pulse is split between two, a little duller
 #define BEEP_HZ_PULSE		0x2000u
 // A step with this bit set is a burst of noise through a one-pole low-pass whose corner starts at its hz and slides to
-// the next step's (0: down to nothing), its level falling evenly to silence over the step: a shot, a hiss
+// the next step's (0: down to nothing), its level falling evenly to silence over the step: a click, a hiss
 #define BEEP_HZ_BURST		0x1000u
-// A step with both of these bits is a struck steel plate: a short clank of noise, then four partials at 1, 1.59, 2.23
-// and 2.92 times its hz (a plate's modes are not harmonics), each ringing out at its own rate. The lower the hz, the
-// bigger the plate and the longer it rings
-#define BEEP_HZ_GONG		(BEEP_HZ_DING | BEEP_HZ_PULSE)
 #define BEEP_HZ_FLAGS		(BEEP_HZ_GLIDE | BEEP_HZ_DING | BEEP_HZ_PULSE | BEEP_HZ_BURST)
 
 // A step's ms with this many 4 dB steps (1 to 7) in bits 12 to 14 sounds that much under the pattern's level: an echo,
@@ -119,9 +112,7 @@ typedef struct {
 	int32_t glide;		// a slide's growth of the step each sample, Q24 (0: none)
 	uint32_t noise;		// the noise's xorshift
 	int32_t ring[2];	// a ding's fast and slow parts, Q24 of full scale; pulses: the next sample's share of a
-				// pulse, and what the last sample couldn't fit; a burst: its low-pass state; a plate: its clank
-	uint32_t ph[4], dph[4];	// a plate's partials: their phases and steps
-	int32_t env[4], fall[4];	// ... their levels (Q24) and fall each sample (Q24)
+				// pulse, and what the last sample couldn't fit; a burst: its low-pass state
 } beep_gen_t;
 void beep_gen_start(beep_gen_t *g, const beep_seg_t *s, uint8_t n, int32_t amp_q15);
 // Fill count samples; the unplayed rest is zero. True while the sequence still has samples after this call

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 The Tropo Authors
 // What this build is, for VERSION in either listener (see build_info.h)
 #include "config.h"
 #include "hostlink/build_info.h"
@@ -197,16 +198,11 @@ static const char features[] =
 #if CONFIG_HOST_DGRAM
 	"HOST_DGRAM,"
 #endif
+#if CONFIG_TROPO_LINK
+	"LINK_DATA,"	// the debug link's LINK: the 70 cm link's data mode for a computer on the cable
+#endif
 #if CONFIG_NAV_FORGET
 	"NAV_FORGET,"	// the debug link's NAV deletes a time span of the track (a copy's owner deleted that day)
-#endif
-#if CONFIG_BALLISTICS && CONFIG_WEATHER
-	"BALL_AIM,"	// the calculator takes a compass's heading and an aim (a phone's, a rangefinder's) on the host port
-	"BALL_SET,"	// ... and its profile's settings (the Pi's settings page)
-	"BALL_LIVE,"	// ... and the debug link's BALL: the calculator as it is now
-#if CONFIG_BALL_PROFILES
-	"BALL_BOOK,"	// ... and its saved profiles: PTNBP on the host port, BALL's book counter
-#endif
 #endif
 #if CONFIG_CRASH_LOG
 	"CRASH_LOG,"

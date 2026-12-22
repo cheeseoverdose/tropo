@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // The contour map loader's page (page.html, built into one file by build.py): the height map, the radio over Web
 // Serial, the write and its progress. loader.js does the work; this file only shows it.
 
@@ -61,8 +62,8 @@ function explain(e) {
 		case "no_answer": return S.cable
 			? "The radio did not answer through the programming cable. Push the plug fully into the radio's jack, turn the radio on, and check that the cable's port was chosen."
 			: "The radio did not answer. Check that it is on and that the right port was chosen.";
-		case "not_rfoundry": return "Something answered on this port, but not the radio's firmware. Check that the radio runs Tramper Nav Basic and that the cable's port was chosen.";
-		case "no_fast": return `This radio's firmware (${esc(p.board || "?")}) can't take a height map: install the Tramper Nav Basic firmware with contour lines first.`;
+		case "not_rfoundry": return "Something answered on this port, but not the radio's firmware. Check that the radio runs Tropo and that the cable's port was chosen.";
+		case "no_fast": return `This radio's firmware (${esc(p.board || "?")}) can't take a height map: install the Tropo firmware with contour lines first.`;
 		case "no_room": return "This radio's firmware has no room for a height map.";
 		case "stopped": return "Stopped.";
 		default: return esc(e.message);

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The Kerchunk Deck Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 //
-// Kerchunk link: the frames every radio on the channel shares (the air protocol: Kerchunk Deck's docs/air-link.md).
+// Tropo link: the frames every radio on the channel shares (the air protocol: Tropo Deck's docs/air-link.md).
 // This part is all a radio needs to talk on the shared level: the levels, the speed header, data blocks, Manchester
-// coding, CRC and Reed-Solomon. A radio with the faster levels adds the link state machine (Kerchunk Deck's tl_link.h)
-// on top. The same files are in Kerchunk Deck (components/tlink) and Tramper Nav Basic (core/klink): change both.
+// coding, CRC and Reed-Solomon. A radio with the faster levels adds the link state machine (Tropo Deck's tl_link.h)
+// on top. The same files are in Tropo Deck (components/tlink) and Tropo (core/klink): change both.
 #ifndef TL_FRAME_H
 #define TL_FRAME_H
 

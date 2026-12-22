@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
 # Copyright (c) 2026 The Tramper Nav Basic Authors
+# Copyright (c) 2026 The Tropo Authors
 #
 # The feature checklist (tests/hil/README.md, "Bring-up mode"): one table per feature, never a column per radio. The
 # tests say which feature they check (@pytest.mark.feature("<id>")), so this file lists no tests. A radio's state for
@@ -669,17 +670,6 @@ switch = "PACKET"
 spec = "docs/spec/packet.md"
 source = ["core/aprs/aprs_ax25.c", "core/debuglink/debuglink_pkt.c"]
 
-[feature.ballistics]
-switch = "BALLISTICS"
-spec = "docs/spec/ballistics.md"
-source = ["core/ballistics/ballistics.c", "core/ballistics/ammo.c", "core/ballistics/optics.c",
-          "core/ballistics/steel.c", "core/ui/ui_ballistics.c", "core/ui/ui_scope.c"]
-
-[feature.ball_profiles]
-switch = "BALL_PROFILES"
-spec = "docs/spec/ballistics.md"
-source = ["core/ui/ui_ballistics.c", "core/ballistics/compass.c", "core/ui/ui_svc_storage.c"]
-
 [feature.host_voice]
 switch = "HOST_VOICE"
 spec = "docs/spec/host-voice.md"
@@ -690,8 +680,8 @@ switch = "HOST_DGRAM"
 spec = "docs/spec/host-dgram.md"
 source = ["core/dmr/hostDgram.c", "core/debuglink/debuglink_dgram.c"]
 
-[feature.kerchunk_link]
-switch = "KERCHUNK_LINK"
-spec = "docs/spec/kerchunk-link.md"
+[feature.tropo_link]
+switch = "TROPO_LINK"
+spec = "docs/spec/tropo-link.md"
 source = ["core/klink/klink.c", "core/klink/tl_frame.c", "core/klink/tl_rs.c", "core/klink/tl_smodem.c",
-          "core/aprs/aprs_ax25.c", "core/ui/ui_aprs.c"]
+          "core/aprs/aprs_ax25.c", "core/ui/ui_aprs.c", "core/debuglink/debuglink_link.c"]

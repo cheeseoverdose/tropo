@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // Feature switches (config/features.mk sets them for firmware builds; everything defaults on here, e.g. for host
 // tests). Always defined to 0 or 1: test with #if CONFIG_X, never #ifdef. See docs/build-config.md.
 #ifndef RFOUNDRY_CONFIG_H
@@ -434,23 +435,8 @@
 #ifndef CONFIG_HOME_INFO
 #define CONFIG_HOME_INFO		0
 #endif
-// The hunter's calculator and its scope simulator (core/ballistics, docs/spec/ballistics.md). Needs UI_COLOR
-#ifndef CONFIG_BALLISTICS
-#define CONFIG_BALLISTICS		0
-#endif
-// The calculator's range simulator and its scope models; its shotgun (docs/spec/ballistics.md). Need BALLISTICS
-#ifndef CONFIG_BALLISTICS_SIM
-#define CONFIG_BALLISTICS_SIM		0
-#endif
-#ifndef CONFIG_BALLISTICS_SHOTGUN
-#define CONFIG_BALLISTICS_SHOTGUN	0
-#endif
-// The calculator's saved profiles (docs/spec/ballistics.md 4.2). Needs BALLISTICS and CHANNEL_EDIT
-#ifndef CONFIG_BALL_PROFILES
-#define CONFIG_BALL_PROFILES		0
-#endif
 // The air where the radio is, from a weather instrument on the host port (core/weather, docs/spec/weather.md): the
-// calculator and APRS use it. Needs APRS and HOSTLINK
+// Weather screen, Home and APRS use it. Needs APRS and HOSTLINK
 #ifndef CONFIG_WEATHER
 #define CONFIG_WEATHER			0
 #endif
@@ -458,10 +444,10 @@
 #ifndef CONFIG_SSTV
 #define CONFIG_SSTV			0
 #endif
-// APRS on the Kerchunk link (core/klink, docs/spec/kerchunk-link.md): its bursts on the tones' PCM path, its modem on
+// APRS on the Tropo link (core/klink, docs/spec/tropo-link.md): its bursts on the tones' PCM path, its modem on
 // the receive path. Needs APRS_RX
-#ifndef CONFIG_KERCHUNK_LINK
-#define CONFIG_KERCHUNK_LINK		0
+#ifndef CONFIG_TROPO_LINK
+#define CONFIG_TROPO_LINK		0
 #endif
 // Packet radio for a computer on the cable (docs/spec/packet.md): the radio its modem on the channel, the APRS
 // messages kept sent too. Needs APRS_RX and DEBUGLINK
@@ -710,8 +696,8 @@
 #if CONFIG_SSTV && !(CONFIG_APRS_RX && CONFIG_UI_COLOR)
 #error "CONFIG_SSTV needs CONFIG_APRS_RX (the FM receive audio path) and CONFIG_UI_COLOR"
 #endif
-#if CONFIG_KERCHUNK_LINK && !CONFIG_APRS_RX
-#error "CONFIG_KERCHUNK_LINK needs CONFIG_APRS_RX (the receive path; the transmit PCM path is APRS's)"
+#if CONFIG_TROPO_LINK && !CONFIG_APRS_RX
+#error "CONFIG_TROPO_LINK needs CONFIG_APRS_RX (the receive path; the transmit PCM path is APRS's)"
 #endif
 #if CONFIG_PACKET && !CONFIG_APRS_RX
 #error "CONFIG_PACKET needs CONFIG_APRS_RX (the receive path; DEBUGLINK for the computer's link)"

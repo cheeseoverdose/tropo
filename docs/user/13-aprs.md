@@ -42,7 +42,7 @@ frequency, your position and its source, and when the next beacon goes out. If t
 | KISS on USB | The radio works as a KISS TNC for APRS programs on the computer |
 | Stations heard | Stations the radio heard (radios that can receive APRS), newest first. A station that sent its position shows how far away and which way it was from yours, when the radio has a position too; the age on that row is then the age of that position. Other rows show when the station was last heard. Objects and items a station sends don't count as its position, and a position more than a day old is dropped. Select one and choose Message to fill its callsign, or Show on map to see where it is |
 | Send weather | With a weather meter on the programming port (firmware built with the weather input): In beacon (the default) puts its reading at the start of your beacons' comment, "22.6C 59% 1017hPa"; WX station also sends weather reports while you stand still; Off sends no weather. See Weather below |
-| Kerchunk link | On: APRS talks to Kerchunk Deck radios (LilyGO T-Decks running Kerchunk Deck) on their 70 cm channel instead of the APRS frequency. See With Kerchunk Decks below. Firmware built with the link only |
+| Tropo link | On: APRS talks to Tropo Deck radios (LilyGO T-Decks running Tropo Deck) on their 70 cm channel instead of the APRS frequency. See With Tropo Decks below. Firmware built with the link only |
 | SSID | The number after your callsign (`N0ABC-9`): 0 to 15, 7 by default. **OK** steps up, holding **OK** steps down; 0 sends the callsign alone. See SSID below. Dimmed on radios that can't send APRS over the air |
 
 A firmware built with only one way to send APRS shows only the rows for it. With APRS over DMR only there is no
@@ -190,8 +190,9 @@ from a few seconds to a few minutes; indoors there may be none.
 ## Weather
 
 Firmware built with the weather input reads a weather meter plugged into the programming port (for a meter that
-talks only Bluetooth, through a small adapter that reads it and passes the readings on). The calculator uses the
-reading ([Ballistics](25-ballistics.md)), and so can your beacons, set by the **Send weather** row. OK steps through:
+talks only Bluetooth, through a small adapter that reads it and passes the readings on: a Raspberry Pi with Tropo Pi,
+for example). Home and the **Weather** page show the reading, and your beacons can send it, set by the **Send
+weather** row. OK steps through:
 
 - **Off**: no weather in your beacons.
 - **In beacon** (the default): each beacon's comment starts with the temperature, humidity and sea level pressure,
@@ -210,18 +211,18 @@ off while a meter is plugged in: the meter needs no setting, and with KISS off t
 the meter does (on some radios both at once can hang the port until the radio is turned off).
 
 The radio also reads the weather that APRS weather stations send (and other radios like this one, in their comment).
-Without a meter, the nearest station within 30 km heard in the last 30 minutes gives Home, the **Weather** page and the
-calculator their reading (your own callsign's stations count at any distance). Which stations count (all, only your own
-callsign's, none) is set on the calculator's Weather page ([Ballistics](25-ballistics.md)). Your beacons never pass a
-station's weather on.
+Without a meter, the nearest station within 30 km heard in the last 30 minutes gives Home and the **Weather** page
+their reading (your own callsign's stations count at any distance). The **Weather** page's last two rows set what
+counts, and OK on one steps it on: **Cable weather** (On, or Off to leave the meter's readings out) and **APRS
+weather** (All stations, only your own callsign's, or Off). Your beacons never pass a station's weather on.
 
-## With Kerchunk Decks
+## With Tropo Decks
 
-Kerchunk Deck is firmware for the LilyGO T-Deck, a pocket radio with a keyboard, maps and its own fast data link. Its
+Tropo Deck is firmware for the LilyGO T-Deck, a pocket radio with a keyboard, maps and its own fast data link. Its
 radios share a 70 cm channel (432.650 MHz unless you change it), and their slowest mode, the shared level, is made
 for radios like this one: it goes through the FM audio path, at 1000 bits a second.
 
-1. On the APRS page, turn **Kerchunk link** on. APRS now works on the link's channel: your beacons, messages and
+1. On the APRS page, turn **Tropo link** on. APRS now works on the link's channel: your beacons, messages and
    acks go out there, and the **Frequency** row shows the channel. To change it, press OK on that row and type the
    digits (432650 for 432.650 MHz), then OK. It must match the T-Decks' channel.
 2. Make a channel on the same frequency (FM, 25 kHz) and sit on it, as you would on the APRS frequency: that is where
@@ -231,8 +232,11 @@ for radios like this one: it goes through the FM audio path, at 1000 bits a seco
 
 Each packet goes out as one short burst: a 300 ms lead-in (your TX delay), then the packet at 1000 bits a second,
 about one second for a message. A T-Deck sees that your radio has only the shared level and always answers you on
-it. Turn Kerchunk link off to go back to APRS on its own frequency: your region or custom frequency is as you left
+it. Turn Tropo link off to go back to APRS on its own frequency: your region or custom frequency is as you left
 it.
+
+The same goes for a Tropo Beam (the T-Beam). And with a Raspberry Pi on the programming cable, the radio also carries
+messages, photos and small files on the link, from your phone: [The Tropo link's data](30-link-data.md).
 
 ## With a computer (KISS and iGate)
 

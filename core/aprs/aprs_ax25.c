@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // APRS on FM (aprs.h, aprs_int.h): everything AX.25. Who we are (the callsign), the frame queue and the AFSK jobs the
 // radio core sends, our packets (position, status, messages with acks), the KISS TNC and APRS-IS lines on the host
 // port, and receive (the demodulator, station list, messages to us, digipeater, iGate). Built with CONFIG_APRS_AFSK;
@@ -19,7 +20,7 @@
 #if CONFIG_WEATHER
 #include "weather/weather.h"
 #endif
-#if CONFIG_KERCHUNK_LINK
+#if CONFIG_TROPO_LINK
 #include "klink/klink.h"
 #endif
 
@@ -72,7 +73,7 @@ uint32_t aprs_cfg_afsk_freq(const aprs_cfg_t *c)
 
 uint32_t aprs_cfg_freq(const aprs_cfg_t *c)
 {
-	return CONFIG_KERCHUNK_LINK && c->link ? c->link_hz : aprs_cfg_afsk_freq(c);
+	return CONFIG_TROPO_LINK && c->link ? c->link_hz : aprs_cfg_afsk_freq(c);
 }
 
 bool aprs_amateur_hz(uint32_t hz)
@@ -267,7 +268,7 @@ bool aprs_to_codeplug(void)
 		LOCK();
 		uint8_t path = aprs_s.cfg.path < APRS_PATH_COUNT ? aprs_s.cfg.path : APRS_PATH_WIDE1_WIDE2;
 		uint8_t ssid = aprs_s.cfg.ssid <= 15 ? aprs_s.cfg.ssid : APRS_SSID_DEFAULT;
-		uint32_t hz = aprs_cfg_afsk_freq(&aprs_s.cfg);	// the record's: the Kerchunk link's channel isn't APRS's
+		uint32_t hz = aprs_cfg_afsk_freq(&aprs_s.cfg);	// the record's: the Tropo link's channel isn't APRS's
 		UNLOCK();
 		if (!write_codeplug(path, ssid, hz)) {
 			ok = false;
@@ -370,7 +371,7 @@ static uint8_t rf_block(void)
 	if (board.afsk == NULL || board.afsk->tx_start == NULL) {
 		return APRS_NO_AFSK;
 	}
-#if CONFIG_KERCHUNK_LINK
+#if CONFIG_TROPO_LINK
 	if (aprs_s.cfg.link && board.afsk->tx_pcm_start == NULL) {
 		return APRS_NO_AFSK;	// the link's burst goes as PCM on the tones' path
 	}
@@ -378,10 +379,10 @@ static uint8_t rf_block(void)
 	return APRS_OK;
 }
 
-// The digipeater path our frames carry: none on the Kerchunk link, which has no digipeaters (fewer bytes on the air)
+// The digipeater path our frames carry: none on the Tropo link, which has no digipeaters (fewer bytes on the air)
 static const char *rf_path(void)
 {
-	return CONFIG_KERCHUNK_LINK && aprs_s.cfg.link ? "" : aprs_path_text(aprs_s.cfg.path);
+	return CONFIG_TROPO_LINK && aprs_s.cfg.link ? "" : aprs_path_text(aprs_s.cfg.path);
 }
 
 
@@ -1299,11 +1300,13 @@ static void demod_frame(const uint8_t *frame, size_t n, void *ctx)
 	aprs_rx_frame(frame, n, aprs_s.now);
 }
 
-#if CONFIG_KERCHUNK_LINK
+#if CONFIG_TROPO_LINK
 static void link_frame(const uint8_t *frame, size_t n, void *ctx)
 {
 	(void)ctx;
-	aprs_rx_frame(frame, n, aprs_s.now);
+	if (aprs_s.rx_aprs && aprs_s.cfg.link) {	// not while the modem runs for data mode alone
+		aprs_rx_frame(frame, n, aprs_s.now);
+	}
 }
 #endif
 
@@ -1316,7 +1319,7 @@ void aprs_rx_audio(const int16_t *s, size_t n, uint32_t now_ms)
 			aprs_s.rx_peak = m;
 		}
 	}
-#if CONFIG_KERCHUNK_LINK
+#if CONFIG_TROPO_LINK
 	if (aprs_s.rx_link) {
 		klink_rx_audio(s, n);
 		return;
@@ -1357,7 +1360,7 @@ void aprs_rx_release(void)
 	} else {
 		audio_mux_aprs_rx(false);
 	}
-#if CONFIG_KERCHUNK_LINK
+#if CONFIG_TROPO_LINK
 	klink_rx_stop();	// its memory back to the heap
 #endif
 	aprs_s.rx_running = false;
@@ -1383,9 +1386,16 @@ void aprs_ax25_rx_service(const aprs_radio_t *r, uint32_t now_ms)
 	bool want = r->fm_rx && r->rx_hz != 0 && (on_aprs || aprs_pkt_active()) && (own || rx_by_stream());
 	aprs_s.rx_aprs = on_aprs;
 	uint32_t rate = own ? h->rx_rate_hz : 8000u;
-#if CONFIG_KERCHUNK_LINK
-	// The Kerchunk link's modem on its channel, unless packet mode wants AFSK's on the channel the radio is on
-	bool link = on_aprs && aprs_s.cfg.link && !aprs_pkt_active();
+#if CONFIG_TROPO_LINK
+	// Data mode (a computer on the cable keeps it on): the link's modem on the link's channel whatever APRS's own
+	// switches say. The frames it hears go to APRS only where APRS listens on the link itself (link_frame)
+	// "On the link's channel" is the channel's doing, not the moment's: it holds through our own transmissions (an
+	// acknowledgement, a burst) and the return from them, so a computer asking then isn't told the radio has left
+	aprs_s.link_on_ch = r->fm_ch && r->rx_hz == aprs_s.cfg.link_hz;
+	bool data = klink_data_active(now_ms) && aprs_s.link_on_ch && r->fm_rx;
+	want = want || (data && (own || rx_by_stream()));
+	// The Tropo link's modem on its channel, unless packet mode wants AFSK's on the channel the radio is on
+	bool link = ((on_aprs && aprs_s.cfg.link) || data) && !aprs_pkt_active();
 	if (aprs_s.rx_running && aprs_s.rx_link != link) {
 		aprs_rx_release();	// the other modem: started below
 	}
@@ -1394,7 +1404,7 @@ void aprs_ax25_rx_service(const aprs_radio_t *r, uint32_t now_ms)
 	if (want && !aprs_s.rx_running && (!aprs_s.rx_retry_wait || (int32_t)(now_ms - aprs_s.rx_retry_ms) >= 0)) {
 		aprs_s.rx_peak = 0;
 		bool ok;
-#if CONFIG_KERCHUNK_LINK
+#if CONFIG_TROPO_LINK
 		aprs_s.rx_link = link;
 		if (link) {
 			// Its modem runs at 8 kHz only; its memory from the heap, as long as it listens
@@ -1413,7 +1423,7 @@ void aprs_ax25_rx_service(const aprs_radio_t *r, uint32_t now_ms)
 		aprs_s.rx_running = ok;
 		aprs_s.rx_retry_wait = !ok;
 		if (!ok) {
-#if CONFIG_KERCHUNK_LINK
+#if CONFIG_TROPO_LINK
 			klink_rx_stop();
 #endif
 			aprs_s.rx_start_fails++;
@@ -1498,16 +1508,73 @@ static bool head_ready(void)
 	return aprs_s.block == APRS_OK;
 }
 
+#if CONFIG_TROPO_LINK
+// Data mode's job waiting for the air (klink.h), while the radio core has none of ours
+static uint8_t link_waiting(void)
+{
+	return aprs_s.taken == 0 && aprs_s.link_job == KLINK_JOB_NONE ? klink_data_pending() : (uint8_t)KLINK_JOB_NONE;
+}
+#endif
+
 bool aprs_rf_pending(void)
 {
 	LOCK();
 	bool p = head_ready() && aprs_s.taken == 0 && (int32_t)(aprs_s.now - aprs_s.rf_next_ms) >= 0;
+#if CONFIG_TROPO_LINK
+	p = p && aprs_s.link_job == KLINK_JOB_NONE;
+	// The computer's burst: with the radio on the link's channel, where its acknowledgement will come
+	if (!p && aprs_s.link_on_ch && (int32_t)(aprs_s.now - aprs_s.link_next_ms) >= 0 &&
+	    link_waiting() == KLINK_JOB_BURST) {
+		p = true;
+	}
+#endif
 	UNLOCK();
 	return p;
 }
 
-#if CONFIG_KERCHUNK_LINK
-// The queue's first frame as a Kerchunk link burst (lock held): one frame a transmission, its PCM made as the tones'
+bool aprs_rf_ack_pending(void)
+{
+#if CONFIG_TROPO_LINK
+	LOCK();
+	bool p = link_waiting() == KLINK_JOB_ACK;
+	UNLOCK();
+	return p;
+#else
+	return false;
+#endif
+}
+
+#if CONFIG_TROPO_LINK
+// The computer asks for the link's data mode, or how it stands (any task). The callsign is APRS's: with none set
+// nothing is taken for us and nothing of the computer's goes out
+void aprs_link_poll(uint8_t ask, aprs_link_status_t *st, uint32_t now_ms)
+{
+	memset(st, 0, sizeof(*st));
+	LOCK();
+	if (aprs_s.me_ok) {
+		ax25_addr_format(&aprs_s.me, false, st->call);
+	}
+	st->hz = aprs_s.cfg.link_hz;
+	st->on_channel = aprs_s.link_on_ch;
+	st->rx = aprs_s.rx_running && aprs_s.rx_link;
+	UNLOCK();
+	if (ask == APRS_LINK_ASK_ON) {
+		(void)klink_data_ask(true, st->call, now_ms);	// no memory just now: the status says it is off
+	} else if (ask == APRS_LINK_ASK_OFF) {
+		(void)klink_data_ask(false, NULL, now_ms);
+	}
+	klink_data_status(&st->d);
+	klink_stats_t k;
+	klink_stats(&k);
+	st->headers = k.headers;
+	st->blocks = k.blocks;
+	st->bad = k.bad;
+	st->sent = k.sent;
+}
+#endif
+
+#if CONFIG_TROPO_LINK
+// The queue's first frame as a Tropo link burst (lock held): one frame a transmission, its PCM made as the tones'
 // path asks (klink.h). A frame the link can't carry is dropped, as one too long for the tones; with no memory just now
 // it waits a second
 static bool link_take(aprs_rf_job_t *job, uint32_t now_ms)
@@ -1546,16 +1613,63 @@ static bool link_take(aprs_rf_job_t *job, uint32_t now_ms)
 }
 #endif
 
+#if CONFIG_TROPO_LINK
+// Data mode's job as the radio core's (lock held): the acknowledgement at once, the computer's burst as any frame of
+// ours. With no memory for it just now a burst waits a second; an acknowledgement is dropped (its sender asks again)
+static bool link_data_take(aprs_rf_job_t *job, uint8_t which, uint32_t now_ms)
+{
+	uint16_t leadin = which == KLINK_JOB_ACK ? (uint16_t)KLINK_ACK_LEADIN_MS : (uint16_t)(aprs_s.cfg.txdelay * 10u);
+	klink_tx_result_t r = klink_data_take(which, leadin, now_ms);
+	if (r != KLINK_TX_OK) {
+		if (r == KLINK_TX_NO_MEMORY && which == KLINK_JOB_BURST) {
+			aprs_s.link_next_ms = now_ms + 1000u;
+		} else if (r == KLINK_TX_NO_MEMORY) {
+			klink_data_done(which, false);
+		}
+		return false;
+	}
+	aprs_s.link_job = which;
+	job->hz = aprs_s.cfg.link_hz;
+	job->narrow = false;	// +-4 kHz: a 25 kHz channel
+	job->pkt = false;
+	job->level = klink_level(aprs_s.cfg.level);
+	job->tones = NULL;
+	job->nbits = 0;
+	job->pcm = klink_tx_fill;
+	job->pcm_ctx = NULL;
+	job->at_once = which == KLINK_JOB_ACK;
+	aprs_s.v.rf_active = true;
+	aprs_changed();
+	return true;
+}
+#endif
+
 bool aprs_rf_take(aprs_rf_job_t *job, uint32_t now_ms)
 {
 	LOCK();
 	aprs_s.now = now_ms;
+	job->at_once = false;
+#if CONFIG_TROPO_LINK
+	// Data mode: its acknowledgement before anything; its burst when no frame of APRS's is ready
+	uint8_t which = link_waiting();
+	bool aprs_ready = head_ready() && aprs_s.taken == 0 && (int32_t)(now_ms - aprs_s.rf_next_ms) >= 0;
+	if (which == KLINK_JOB_ACK || (which == KLINK_JOB_BURST && !aprs_ready && aprs_s.link_on_ch &&
+				       (int32_t)(now_ms - aprs_s.link_next_ms) >= 0)) {
+		bool ok = link_data_take(job, which, now_ms);
+		UNLOCK();
+		return ok;
+	}
+	if (aprs_s.link_job != KLINK_JOB_NONE) {
+		UNLOCK();
+		return false;
+	}
+#endif
 	if (!head_ready() || aprs_s.taken != 0) {
 		UNLOCK();
 		return false;
 	}
 	bool pkt = head_pkt();
-#if CONFIG_KERCHUNK_LINK
+#if CONFIG_TROPO_LINK
 	if (!pkt && aprs_s.cfg.link) {	// packet mode's frames stay AFSK, on their own channel
 		bool ok = link_take(job, now_ms);
 		UNLOCK();
@@ -1633,8 +1747,17 @@ void aprs_rf_done(aprs_rf_result_t r, uint32_t now_ms)
 {
 	LOCK();
 	aprs_s.now = now_ms;
-#if CONFIG_KERCHUNK_LINK
+#if CONFIG_TROPO_LINK
 	klink_tx_end();		// a link burst's memory (the tones' path has stopped)
+	if (aprs_s.link_job != KLINK_JOB_NONE) {
+		// Data mode's: the computer hears how its burst went and sends again itself; APRS's queue is as it was
+		klink_data_done(aprs_s.link_job, r == APRS_RF_SENT);
+		aprs_s.link_job = KLINK_JOB_NONE;
+		aprs_s.v.rf_active = false;
+		aprs_changed();
+		UNLOCK();
+		return;
+	}
 #endif
 	// Packet mode's frames are the computer's: one that didn't go out is dropped, its protocol sends again
 	bool pkt = aprs_s.taken != 0 && head_pkt();

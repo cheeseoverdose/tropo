@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 The Tropo Authors
 // The ui_svc.h calls the radio core answers: the talk target and the one-shot target of the focused row
 // (docs/spec/dmr-voice.md), the temporary channel changes (timeslot, color code, mode), the hear all, monitor and VOX
 // latches, privacy with the stored key, scan, key beeps and the radio's settings (docs/spec/radio-features.md).
@@ -395,9 +396,7 @@ static uint8_t beep_of(uint8_t beep)
 	static const uint8_t map[] = {
 		[UI_BEEP_KEY] = BEEP_KEY, [UI_BEEP_ERROR] = BEEP_ERROR, [UI_BEEP_MESSAGE] = BEEP_MESSAGE,
 		[UI_BEEP_BATTERY_LOW] = BEEP_BATTERY_LOW, [UI_BEEP_CALL_ALERT] = BEEP_CALL_ALERT,
-		[UI_BEEP_BOOT] = BEEP_BOOT, [UI_BEEP_SHOT] = BEEP_SHOT, [UI_BEEP_GONG] = BEEP_GONG,
-		[UI_BEEP_GONG_BIG] = BEEP_GONG_BIG, [UI_BEEP_SPRAY] = BEEP_SPRAY, [UI_BEEP_MENU] = BEEP_MENU,
-		[UI_BEEP_BACK] = BEEP_BACK,
+		[UI_BEEP_BOOT] = BEEP_BOOT, [UI_BEEP_MENU] = BEEP_MENU, [UI_BEEP_BACK] = BEEP_BACK,
 	};
 	return beep < sizeof map ? map[beep] : BEEP_KEY;
 }

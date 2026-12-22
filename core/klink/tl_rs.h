@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The Kerchunk Deck Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 //
 // Reed-Solomon over GF(256): field polynomial 0x11D, generator roots alpha^0 .. alpha^(nroots-1). Codes are shortened
 // from (255, 255 - nroots): a codeword is k data bytes then nroots parity bytes, k + nroots <= 255. Decoding takes

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // The navigation core (core/navigate, docs/spec/navigate.md) on simulated NOR: the geometry, the track log (segments,
 // the ring coming round, a clear, a restart, a time span of it deleted), the trip computer, waypoints (marks, renames,
 // deletes, the slots compacted when full) and power cuts in the middle of a write.
@@ -732,7 +733,7 @@ static void test_climb_and_settings(void)
 	}
 	CHECK(view().trip.ascent_m - up <= 10 && view().trip.descent_m - down <= 10);
 	// Settings and the zoom survive a restart; so do ascent and descent
-	nav_settings_t set = { true, 23, 52, true, 40, 7, true, true, 7, true, false, true, true };
+	nav_settings_t set = { true, 23, 52, true, 40, 7, true, true, 7, true, true, true };
 	navigate_set_settings(&set);
 	navigate_set_zoom(NAV_ZOOM_AUTO);
 	navigate_poll(now);
@@ -744,7 +745,7 @@ static void test_climb_and_settings(void)
 	CHECK(v.set.magnetic && v.set.variation == 23 && v.set.utc_q == 52 && v.set.track_up && v.zoom == NAV_ZOOM_AUTO);
 	CHECK(v.set.log_m == 40 && v.set.pan == 7);
 	CHECK(v.set.aprs && v.set.aprs_simplex && v.set.aprs_range == 7 && v.set.aprs_old);
-	CHECK(!v.set.hunt_hidden && v.set.topo_hidden && v.set.names_hidden);
+	CHECK(v.set.topo_hidden && v.set.names_hidden);
 	CHECK(v.trip.ascent_m == asc);
 	// An APRS range the settings don't have is the default (10 km)
 	set.aprs_range = 0;

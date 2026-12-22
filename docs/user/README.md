@@ -40,12 +40,13 @@ The chapters below name the command line tools as alternatives.
 16. [Battery and power](16-battery-and-power.md)
 18. [Satellite tracking](18-satellite.md): install selected TLE records on a PC, then track from the radio
 24. [Navigation](24-navigation.md): track log, waypoints, a map of them, the way to one, the trip computer
-25. [Ballistics](25-ballistics.md): a hunter's ballistic calculator, a dope chart, and a riflescope range simulator
 26. [SSTV pictures](26-sstv.md): slow-scan television pictures received on an FM channel
 27. [Packet radio](27-packet.md): packet radio with a Raspberry Pi on the programming cable: messages, BBSes, a mailbox
 28. [Voice memos on FM](28-voice-memos.md): a recording from your phone sent by the radio, your callsign in Morse after it
 29. [DMR data](29-dmr-data.md): messages, photos and small files between two radios, each with a Raspberry Pi on its
     programming cable, every piece acknowledged
+30. [The Tropo link's data](30-link-data.md): messages, photos and small files with Tropo Deck and Tropo Beam radios on
+    their 70 cm channel, with a Raspberry Pi on the programming cable
 
 ### Reference
 

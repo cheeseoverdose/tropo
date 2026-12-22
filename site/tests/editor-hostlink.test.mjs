@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 The Tropo Authors
 // The editor's link through the page's host (window.RFOUNDRY_HOST_LINK, app.js hostLink): connect() takes the host's
 // stream as a programming cable's and asks for no port; without a host link nothing changes.
 import { test } from "node:test";
@@ -34,7 +35,7 @@ function run(globals) {
 test("a host link is the editor's stream, as a programming cable's, with no port to choose", async () => {
 	const stream = { buf: new Uint8Array(0) };
 	let opened = 0;
-	const ctx = run({ RFOUNDRY_HOST_LINK: { name: "Tramper Pi", open: async () => { opened++; return stream; } } });
+	const ctx = run({ RFOUNDRY_HOST_LINK: { name: "Tropo Pi", open: async () => { opened++; return stream; } } });
 	const conn = await ctx.result;
 	assert.equal(opened, 1);
 	assert.equal(ctx.made.length, 1);

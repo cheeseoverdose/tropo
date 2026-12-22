@@ -1,9 +1,10 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 The Tramper Nav Basic Authors -->
+<!-- Copyright (c) 2026 The Tropo Authors -->
 
 # Voice memos on FM
 
-With a Raspberry Pi on the programming cable (the Tramper Pi kit), the radio sends a recording from your phone on the
+With a Raspberry Pi on the programming cable (the Tropo Pi kit), the radio sends a recording from your phone on the
 FM channel it is on, then your callsign in Morse. You record on the phone, pick the recording in the Pi's page, and the
 radio keys by itself: no PTT to hold. The full description is in [the spec](../spec/host-voice.md).
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // The debug link's commands and their operations (docs/spec/debuglink.md 3). The framing, the reply status and the
 // commands the stub entry shares (PING, VERSION, STUB) are in dl_frame.h.
 #ifndef DEBUGLINK_PROTO_H
@@ -48,15 +49,25 @@ enum {
 	DL_CMD_PKT		= 0x2B,	// packet radio for a computer on the cable, the APRS messages (debuglink_pkt.c, 3.33)
 	DL_CMD_VOICE		= 0x2C,	// a computer's recording sent on the FM channel (debuglink_voice.c, 3.34)
 	DL_CMD_DGRAM		= 0x2D,	// data mode: datagrams for a computer on the cable over DMR data (debuglink_dgram.c, 3.35)
-	DL_CMD_BALL		= 0x2E,	// the hunter's calculator as it is now: profile, solutions, chart (debuglink_ball.c, 3.36)
+	// 0x2E: not used here (the firmware this one grew from has a command there; this one answers it as unknown)
+	DL_CMD_LINK		= 0x2F,	// the 70 cm link's data mode for a computer on the cable (debuglink_link.c, 3.36)
 };
 
-// DL_CMD_BALL operations (first payload byte; docs/spec/debuglink.md 3.36). Little endian
+// DL_CMD_LINK operations (first payload byte; docs/spec/debuglink.md 3.36, docs/spec/link-data.md). Little endian
 enum {
-	DL_BALL_OP_STATE = 1,	// wants u8, the serial and flags the computer has (u32, u8) -> the state, or its head alone
-	DL_BALL_OP_ROWS = 2,	// -> the dope chart's rows
+	DL_LINK_OP_POLL = 0,	// ask u8 (0: end it, 1: keep it on, 2: status only) -> version, flags, the channel, counts, call
+	DL_LINK_OP_READ = 1,	// -> count u8, then the records heard: 'H' headers and 'B' blocks (klink.h)
+	DL_LINK_OP_PUT = 2,	// offset u16 + bytes -> none: the burst's blocks put together in the staging area
+	DL_LINK_OP_SEND = 3,	// kind u8, burst u8, flags u8, blocks u8, block length u8, the destination -> result u8
+	DL_LINK_OP_CANCEL = 4,	// -> none: the burst waiting for the air dropped
 };
-#define DL_BALL_VERSION	2u	// 2: the head ends with the saved profiles' counter
+#define DL_LINK_VERSION		1u
+// POLL's flags
+#define DL_LINK_ON		0x01u		// data mode on
+#define DL_LINK_RX		0x02u		// the link's modem listens on the channel
+#define DL_LINK_ON_CHANNEL	0x04u		// the radio sits on the link's channel, FM: it hears and may send
+#define DL_LINK_QUEUED		0x08u		// the computer's burst waits for the air or is on it
+#define DL_LINK_ACK_DUE		0x10u		// an acknowledgement of ours waits for the air
 
 // DL_CMD_DGRAM operations (first payload byte; docs/spec/debuglink.md 3.35). Little endian
 enum {
@@ -349,7 +360,7 @@ enum {
 	DL_APRS_F_AMBIGUITY,		// position ambiguity 0-4 (APRS101 ch. 8), for APRS packets and DMR reports
 	DL_APRS_F_MUTE,			// the speaker silent on the APRS frequency 0/1
 	DL_APRS_F_WX,			// the weather in our beacons: aprs_wx_t (CONFIG_WEATHER, else unavailable)
-	DL_APRS_F_LINK,			// APRS on the Kerchunk link 0/1 (CONFIG_KERCHUNK_LINK, else unavailable)
+	DL_APRS_F_LINK,			// APRS on the Tropo link 0/1 (CONFIG_TROPO_LINK, else unavailable)
 	DL_APRS_F_LINK_HZ,		// ... its channel, Hz (0: the default)
 };
 

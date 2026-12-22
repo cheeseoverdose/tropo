@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // The UI host simulator (ui_sim.h). Everything core/ui needs from the firmware is simulated here: the board
 // descriptor, hal_millis, the radio core (radio_get_view / radio_req_*), the codeplug, the host link and the
 // services other packages own (ui_svc.h; the settings store is the weak one from ui_svc_stub.c).
@@ -78,17 +79,6 @@
 //   wx:live|old|off     a weather instrument on the host port sends a reading (22.6 C, 1012.1 hPa, 59 %), the last
 //                       one 150 s ago, or none (and no station's)
 //   wx:aprs             an APRS weather station heard: Q2WX-13, 4.2 km NE, 15.0 C, 9 minutes ago
-//   compass:true|mag|off a compass on the host port points at 87.5 degrees true, or 67.0 magnetic; or none
-//   aim:true|mag|tilt|lrf a phone's aim comes on the host port: 87.6 degrees true and 12.4 up, 67.0 magnetic and 12.4
-//                       down, or only 3.6 up; or a rangefinder's: 412 m and 8.2 down
-//   ballset:<i>,<v>[,<i>,<v>...] settings of the calculator's profile come on the host port (the Pi's settings page):
-//                       value <i> as stored to <v>, each queued
-//   ballop:<op>,<slot>[,<name>] an operation on the calculator's saved profiles comes on the host port (PTNBP): S, L, R
-//                       or D on slot 1-8 (0: S into a free one), queued with the settings; expect book=<n> (the
-//                       profiles saved), book<slot>=<name> ("-" free) read the sim's store
-//   ballwatch:<flags>   a computer asks for the calculator's state (the debug link's BALL): it watches, wanting flags
-//                       (BALL_WANT_*: 1 the chart, 2 Coriolis's effect); expect ballflags=, ballmain=, balleffect=,
-//                       ballrows=, ballvalue<i>= read what was published
 //   topo:<file>         the map's height grids (CONFIG_NAV_TOPO): a data flash that holds this file (tools/gen_topo.py
 //                       makes one; tests/data/topo has a small one), until the next reset
 //   banner              the radio's name screen as the stub entry draws it, while the flashing tools have the radio (last in a
@@ -102,7 +92,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include "ui_sim.h"
-#include "ui_sim_ball.h"
 #if CONFIG_SATELLITE_TLE
 #include "satellite/store.h"
 #endif
@@ -122,7 +111,6 @@
 #include "stubentry/stub_entry.h"
 #include "ui/ui_svc_aprs.h"
 #include "weather/weather.h"
-#include "ballistics/live.h"
 #include "codeplug/codeplug_tag.h"
 #if CONFIG_P25
 #include "p25/p25_codeplug.h"
@@ -511,7 +499,7 @@ static bool afsk_tx_pcm_start(size_t (*fill)(void *ctx, int16_t *out, size_t n, 
 	(void)fill; (void)ctx; (void)level;
 	return false;
 }
-// A transmit path, PCM too (the APRS RF rows and the Kerchunk link's are live); the UI doesn't key, so it never sends
+// A transmit path, PCM too (the APRS RF rows and the Tropo link's are live); the UI doesn't key, so it never sends
 static const hal_afsk_t afsk = { .tx_start = afsk_tx_start, .tx_pcm_start = afsk_tx_pcm_start, .tx_busy = afsk_tx_busy,
 				 .tx_stop = afsk_tx_stop };
 // A vocoder with encode options (Settings > Talk & listen > Mic AGC and Mic noise reduction are live); only options()
@@ -2217,80 +2205,6 @@ void ui_svc_beep_gain(uint8_t beep, uint8_t gain, uint32_t delay_ms)
 	ui_svc_beep(beep);
 }
 void ui_svc_vibrate(uint8_t vibe) { sim_rec.vibes++; sim_rec.last_vibe = vibe; }
-#if CONFIG_BALLISTICS
-// The calculator's profile: a record kept here, as the codeplug's settings area would
-static uint8_t ball_rec[UI_BALL_REC_MAX];
-static uint16_t ball_len;
-static uint8_t sim_book_serial;	// as codeplug_kv_serial(): moves with each write
-uint16_t ui_svc_ballistics_load(uint8_t *buf, uint16_t max)
-{
-	uint16_t n = ball_len < max ? ball_len : max;
-	memcpy(buf, ball_rec, n);
-	return n;
-}
-bool ui_svc_ballistics_save(const uint8_t *buf, uint16_t len)
-{
-	if (len > sizeof ball_rec)
-		return false;
-	memcpy(ball_rec, buf, len);
-	ball_len = len;
-	sim_rec.ball_saves++;
-	sim_book_serial++;
-	return true;
-}
-#if CONFIG_BALL_PROFILES
-// The saved profiles: a record each, kept here as the codeplug's settings area keeps them (key 0x0B00 + slot)
-static uint8_t sim_book[UI_BALL_SLOTS][UI_BALL_REC_MAX];
-static uint16_t sim_book_len[UI_BALL_SLOTS];
-uint16_t ui_svc_ball_book_load(uint8_t slot, uint8_t *buf, uint16_t max)
-{
-	if (slot >= UI_BALL_SLOTS)
-		return 0;
-	uint16_t n = sim_book_len[slot] < max ? sim_book_len[slot] : max;
-	memcpy(buf, sim_book[slot], n);
-	return n;
-}
-bool ui_svc_ball_book_save(uint8_t slot, const uint8_t *buf, uint16_t len)
-{
-	if (slot >= UI_BALL_SLOTS || len > UI_BALL_REC_MAX)
-		return false;
-	memcpy(sim_book[slot], buf, len);
-	sim_book_len[slot] = len;
-	sim_book_serial++;
-	return true;
-}
-// A slot's name as stored ("-" free), for the book<slot>= expect
-static const char *sim_book_name(uint8_t slot)
-{
-	static char name[UI_BALL_NAME_MAX + 1];
-	const uint8_t *r = sim_book[slot];
-	if (slot >= UI_BALL_SLOTS || sim_book_len[slot] < 3u || r[1] == 0 || r[1] > UI_BALL_NAME_MAX)
-		return "-";
-	memcpy(name, &r[2], r[1]);
-	name[r[1]] = '\0';
-	return name;
-}
-#endif
-uint8_t ui_svc_ball_book_serial(void) { return sim_book_serial; }
-
-// For a program that runs the calculator alone (ui_sim_ball.h): the records put and read as the store holds them
-void sim_ball_put(const uint8_t *rec, uint16_t len)
-{
-	ball_len = len < sizeof ball_rec ? len : (uint16_t)sizeof ball_rec;
-	memcpy(ball_rec, rec, ball_len);
-}
-uint16_t sim_ball_get(uint8_t *rec, uint16_t max) { return ui_svc_ballistics_load(rec, max); }
-#if CONFIG_BALL_PROFILES
-void sim_book_put(uint8_t slot, const uint8_t *rec, uint16_t len)
-{
-	if (slot >= UI_BALL_SLOTS)
-		return;
-	sim_book_len[slot] = len < UI_BALL_REC_MAX ? len : (uint16_t)UI_BALL_REC_MAX;
-	memcpy(sim_book[slot], rec, sim_book_len[slot]);
-}
-uint16_t sim_book_get(uint8_t slot, uint8_t *rec, uint16_t max) { return ui_svc_ball_book_load(slot, rec, max); }
-#endif
-#endif
 static bool ptt_blocked;	// ui_svc_ptt_block: the input layer keeps PTT presses from the radio
 void ui_svc_ptt_block(bool blocked) { ptt_blocked = blocked; }
 void ui_svc_volume_hold(bool hold) { vol_held = hold; }
@@ -2565,60 +2479,6 @@ bool ui_svc_weather(ui_weather_t *out)
 	out->age_s = 540;
 	return true;
 }
-
-// A compass on the host port (the "compass" token): pointing at 87.5 degrees true (compass:true), at 67.0 magnetic
-// (compass:mag), or none (compass:off). The compass, the settings and the aims below are the tokens' stand-ins for
-// the host port; a program built with SIM_RADIO_HOST_PORT has the radio's own instead (core/ballistics/compass.c,
-// core/ui/ui_svc_compass.c) and hands them sentences (ballEngine.c)
-static uint8_t sim_compass;	// 0 none, 1 true, 2 magnetic
-static uint32_t sim_compass_serial;
-
-#ifndef SIM_RADIO_HOST_PORT
-#define SIM_RADIO_HOST_PORT	0
-#endif
-#if !SIM_RADIO_HOST_PORT
-bool ui_svc_compass(ui_compass_t *out)
-{
-	if (sim_compass == 0) {
-		return false;
-	}
-	out->deg10 = sim_compass == 1 ? 875 : 670;
-	out->true_north = sim_compass == 1;
-	out->serial = sim_compass_serial;
-	return true;
-}
-#endif
-
-// The profile's settings from the host (the "ballset" token), queued as compass.c queues them
-static ui_ball_set_t sim_sets[16];
-static uint8_t sim_sets_n, sim_sets_first;
-
-#if !SIM_RADIO_HOST_PORT
-bool ui_svc_ball_set(ui_ball_set_t *out)
-{
-	if (sim_sets_n == 0) {
-		return false;
-	}
-	*out = sim_sets[sim_sets_first];
-	sim_sets_first = (uint8_t)((sim_sets_first + 1u) % 16u);
-	sim_sets_n--;
-	return true;
-}
-#endif
-
-// A phone's aim (the "aim" token): each one a new aim
-static ui_aim_t sim_aim;
-
-#if !SIM_RADIO_HOST_PORT
-bool ui_svc_aim(ui_aim_t *out)
-{
-	if (sim_aim.serial == 0) {
-		return false;
-	}
-	*out = sim_aim;
-	return true;
-}
-#endif
 
 // A position of its own (sim_position_put): -1 the scripts' (above), 0 no GPS, 1 no fix, 2 a fix at sim_lat, sim_lon
 static int8_t sim_pos_own = -1;
@@ -3710,7 +3570,6 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	sim_pos_own = -1;
 	sim_wx = sim_wx_aprs = false;
 	sim_wx_own = -1;
-	sim_compass = 0;
 	board.bands = bands;
 	board.band_count = sizeof bands / sizeof bands[0];
 	board.power_count = sizeof power_names / sizeof power_names[0];
@@ -3737,12 +3596,6 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 #endif
 #if CONFIG_NAV_TOPO
 	topo_unload();
-#endif
-#if CONFIG_BALLISTICS
-	ball_len = 0;		// a fresh radio: the calculator's defaults
-#if CONFIG_BALL_PROFILES
-	memset(sim_book_len, 0, sizeof sim_book_len);	// ... and no profiles saved
-#endif
 #endif
 #if CONFIG_SATELLITE_TLE
 	sim_satellite_predicting = false;
@@ -4020,9 +3873,6 @@ static bool check(const char *kv, char *err, size_t len)
 	else if (strcmp(key, "vfo") == 0) snprintf(got, sizeof got, "%u", view.vfo);
 	else if (strcmp(key, "freq") == 0) snprintf(got, sizeof got, "%u", (unsigned)view.ch.rx_hz);
 	else if (strcmp(key, "txfreq") == 0) snprintf(got, sizeof got, "%u", (unsigned)view.ch.tx_hz);
-#if CONFIG_BALLISTICS && CONFIG_BALLISTICS_SIM
-	else if (strcmp(key, "lrf") == 0) snprintf(got, sizeof got, "%d", (int)ui_scope_lrf());
-#endif
 #if CONFIG_NAVIGATE
 	else if (strcmp(key, "navwpts") == 0) snprintf(got, sizeof got, "%u", sim_nav.n);
 	else if (strcmp(key, "navpoints") == 0) snprintf(got, sizeof got, "%u", (unsigned)sim_nav.points);
@@ -4051,7 +3901,6 @@ static bool check(const char *kv, char *err, size_t len)
 	else if (strcmp(key, "navaprskm") == 0) snprintf(got, sizeof got, "%u",
 		sim_nav.set.aprs_range * (NAV_APRS_RANGE_STEP_M / 1000u));
 	else if (strcmp(key, "navaprsold") == 0) snprintf(got, sizeof got, "%u", sim_nav.set.aprs_old);
-	else if (strcmp(key, "navhunt") == 0) snprintf(got, sizeof got, "%s", sim_nav.set.hunt_hidden ? "hidden" : "shown");
 	else if (strcmp(key, "navtopo") == 0) snprintf(got, sizeof got, "%s", sim_nav.set.topo_hidden ? "off" : "on");
 	else if (strcmp(key, "navnames") == 0) snprintf(got, sizeof got, "%s", sim_nav.set.names_hidden ? "off" : "on");
 	else if (strcmp(key, "navaprspts") == 0) snprintf(got, sizeof got, "%u",
@@ -4074,37 +3923,6 @@ static bool check(const char *kv, char *err, size_t len)
 	else if (strcmp(key, "query") == 0) snprintf(got, sizeof got, "%s", s.query);
 	else if (strcmp(key, "banner") == 0) { snprintf(got, sizeof got, "%s", s.banner[0] ? s.banner : "none"); prefix = true; }
 	else if (strcmp(key, "toast") == 0) { snprintf(got, sizeof got, "%s", s.toast[0] ? s.toast : "none"); prefix = true; }
-#if CONFIG_BALL_PROFILES
-	else if (strcmp(key, "book") == 0) {	// the saved profiles in the store
-		unsigned n = 0;
-		for (uint8_t k = 0; k < UI_BALL_SLOTS; k++)
-			n += sim_book_len[k] != 0;
-		snprintf(got, sizeof got, "%u", n);
-	} else if (strncmp(key, "book", 4) == 0 && key[4] >= '1' && key[4] <= '8' && key[5] == '\0')
-		snprintf(got, sizeof got, "%s", sim_book_name((uint8_t)(key[4] - '1')));	// a slot's name, "-" free
-#endif
-#if COMPASS_BUILT
-	else if (strncmp(key, "ball", 4) == 0 && strcmp(key, "ballset") != 0 && strcmp(key, "ballwatch") != 0) {
-		static ball_live_t bl;		// what a computer reads (the debug link's BALL)
-		ball_live_get(&bl);
-		if (strcmp(key, "ballflags") == 0)
-			snprintf(got, sizeof got, "%u", bl.flags);
-		else if (strcmp(key, "ballmain") == 0) {
-			snprintf(got, sizeof got, "%.*s", (int)strcspn(bl.main, "\n"), bl.main);
-			prefix = true;
-		} else if (strcmp(key, "balleffect") == 0) {
-			snprintf(got, sizeof got, "%.63s", bl.effect);
-			prefix = true;
-		} else if (strcmp(key, "ballrows") == 0)
-			snprintf(got, sizeof got, "%u", bl.rows);
-		else if (strncmp(key, "ballvalue", 9) == 0)
-			snprintf(got, sizeof got, "%d", bl.values[atoi(key + 9) % BALL_LIVE_VALUES]);
-		else {
-			snprintf(err, len, "unknown expect key %s", key);
-			return false;
-		}
-	}
-#endif
 	else if (strcmp(key, "power") == 0) snprintf(got, sizeof got, "%u", view.power);
 	else if (strcmp(key, "sq") == 0) snprintf(got, sizeof got, "%u", view.squelch);
 	else if (strcmp(key, "ts") == 0) snprintf(got, sizeof got, "%u", view.dmr.ts);
@@ -4298,7 +4116,7 @@ static bool check(const char *kv, char *err, size_t len)
 	else if (strcmp(key, "pos_lon") == 0) snprintf(got, sizeof got, "%d", (int)ui_svc_setting_get(UI_SET_POS_FIXED_LON));
 	else if (strcmp(key, "pos_dmrgps") == 0) snprintf(got, sizeof got, "%d", (int)ui_svc_setting_get(UI_SET_POS_DMR_CALLS));
 	else if (strcmp(key, "aprs_kiss") == 0) snprintf(got, sizeof got, "%u", aprs_sim.cfg.kiss);
-	else if (strcmp(key, "aprs_link") == 0) snprintf(got, sizeof got, "%u", aprs_sim.cfg.link);	// the Kerchunk link
+	else if (strcmp(key, "aprs_link") == 0) snprintf(got, sizeof got, "%u", aprs_sim.cfg.link);	// the Tropo link
 	else if (strcmp(key, "aprs_link_hz") == 0) snprintf(got, sizeof got, "%u", (unsigned)aprs_sim.cfg.link_hz);
 	else if (strcmp(key, "wx_host") == 0) snprintf(got, sizeof got, "%u", aprs_sim.cfg.wx_host);
 	else if (strcmp(key, "wx_heard") == 0) snprintf(got, sizeof got, "%u", aprs_sim.cfg.wx_heard);	// WEATHER_APRS_*
@@ -5010,64 +4828,6 @@ static bool run_token(char *t, char *err, size_t len)
 				sim_wx_aprs = false;
 		}
 		sim_wx_serial++;
-		advance(1100);
-		return true;
-	}
-	if (strcmp(t, "aim") == 0 && arg != NULL) {
-		uint32_t was = sim_aim.serial;
-		memset(&sim_aim, 0, sizeof sim_aim);
-		if (strcmp(arg, "true") == 0) {
-			sim_aim = (ui_aim_t){ .bearing = true, .deg10 = 876, .true_north = true, .incline = true, .incl10 = 124 };
-		} else if (strcmp(arg, "mag") == 0) {
-			sim_aim = (ui_aim_t){ .bearing = true, .deg10 = 670, .incline = true, .incl10 = -124 };
-		} else if (strcmp(arg, "lrf") == 0) {
-			sim_aim = (ui_aim_t){ .rangefinder = true, .incline = true, .incl10 = -82, .range_m = 412 };
-		} else {
-			sim_aim = (ui_aim_t){ .incline = true, .incl10 = 36 };
-		}
-		sim_aim.serial = was + 1;
-		advance(1100);
-		return true;
-	}
-#if COMPASS_BUILT
-	if (strcmp(t, "ballwatch") == 0 && arg != NULL) {
-		ball_live_want(now_ms, (uint8_t)atoi(arg));
-		advance(1100);
-		return true;
-	}
-#endif
-	if (strcmp(t, "ballop") == 0 && arg != NULL && sim_sets_n < 16u) {
-		ui_ball_set_t op = { .op = (uint8_t)arg[0] };
-		const char *p = strchr(arg, ',');
-		if (p != NULL) {
-			op.index = (uint8_t)atoi(p + 1);
-			const char *nm = strchr(p + 1, ',');
-			if (nm != NULL)
-				snprintf(op.name, sizeof op.name, "%s", nm + 1);
-		}
-		sim_sets[(sim_sets_first + sim_sets_n) % 16u] = op;
-		sim_sets_n++;
-		advance(1100);
-		return true;
-	}
-	if (strcmp(t, "ballset") == 0 && arg != NULL) {
-		const char *p = arg;
-		while (*p != '\0' && sim_sets_n < 16u) {
-			char *end;
-			long i = strtol(p, &end, 10);
-			if (*end != ',')
-				break;
-			long v = strtol(end + 1, &end, 10);
-			sim_sets[(sim_sets_first + sim_sets_n) % 16u] = (ui_ball_set_t){ .op = 0, .index = (uint8_t)i, .value = (int16_t)v };
-			sim_sets_n++;
-			p = *end == ',' ? end + 1 : end;
-		}
-		advance(1100);
-		return true;
-	}
-	if (strcmp(t, "compass") == 0 && arg != NULL) {
-		sim_compass = strcmp(arg, "true") == 0 ? 1 : strcmp(arg, "mag") == 0 ? 2 : 0;
-		sim_compass_serial++;
 		advance(1100);
 		return true;
 	}

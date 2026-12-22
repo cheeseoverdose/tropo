@@ -1,9 +1,10 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 The Tramper Nav Basic Authors -->
+<!-- Copyright (c) 2026 The Tropo Authors -->
 
 # DMR data
 
-With a Raspberry Pi on the programming cable (the Tramper Pi kit), the radio carries data for it on the DMR channel it
+With a Raspberry Pi on the programming cable (the Tropo Pi kit), the radio carries data for it on the DMR channel it
 is on: messages, photos and small files between two such stations, used from your phone. The radio is the Pi's DMR
 data modem, as it is its packet modem on FM ([Packet radio](27-packet.md)). It sends each piece as confirmed data: the
 other radio acknowledges it, what that radio missed goes again, and the Pi hears how each piece ended. The full

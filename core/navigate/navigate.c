@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // Basic eTrex-style navigation (navigate.h, docs/spec/navigate.md 2-5).
 //
 // The area (hal_flash_map_t.navigate_*), in 4 KB sectors:
@@ -1744,7 +1745,8 @@ static bool aprs_range_ok(uint8_t r)
 // 57 course leg, 58 target height, 60 ascent, 64 descent, 68 TracBack's point (sequence, 72 slot), 74 the way on,
 // 78 the course's name, 90 the track log's spacing (0xFF in a record from before it: the default), 91 the panning
 // speed, 92 the APRS log's start sequence, 96 APRS stations, 97 APRS range, 98 APRS heard, 99 Old APRS tracks, 100
-// the hunt marks hidden, 101 the contour lines hidden; 124 CRC
+// not used (left erased: the firmware this one grew from keeps a map setting there), 101 the contour lines hidden;
+// 124 CRC
 static void state_encode(uint8_t *r)
 {
 	memset(r, 0xFF, STATE_SIZE);
@@ -1784,7 +1786,6 @@ static void state_encode(uint8_t *r)
 	r[97] = nv.set.aprs_range;
 	r[98] = nv.set.aprs_simplex ? 1u : 0u;
 	r[99] = nv.set.aprs_old ? 1u : 0u;
-	r[100] = nv.set.hunt_hidden ? 1u : 0u;
 	r[101] = nv.set.topo_hidden ? 1u : 0u;
 	r[102] = nv.set.names_hidden ? 1u : 0u;
 	UNLOCK();
@@ -1809,8 +1810,7 @@ static bool state_decode(const uint8_t *r)
 	nv.set.aprs_range = aprs_range_ok(r[97]) ? r[97] : NAV_APRS_RANGE_DEFAULT;
 	nv.set.aprs_simplex = r[98] == 1u;	// 0xFF from before it: All
 	nv.set.aprs_old = r[99] == 1u;		// and the last day's
-	nv.set.hunt_hidden = r[100] == 1u;	// 0xFF from before it: shown
-	nv.set.topo_hidden = r[101] == 1u;	// the same
+	nv.set.topo_hidden = r[101] == 1u;	// 0xFF from before it: shown
 	nv.set.names_hidden = r[102] == 1u;	// the same
 	st.a_start_seq = get32(&r[92]) == 0xFFFFFFFFu ? 0u : get32(&r[92]);
 	memset(&nv.target, 0, sizeof nv.target);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // The automated UI checks of docs/ux/usability-tests.md 2, in the host simulator:
 // - press budgets: each task flow of docs/ux/task-flows.md as a script on the reference key maps, at most its budget
 //   (impossible on a key map that should have it = failure);
@@ -106,80 +107,18 @@ typedef struct {
 	{ "Nav another page and back: still moved, 5 to recenter", "ok 6 2 ok 6", NEXT " " PREV, \
 	  "screen=nav shows=250_m_90 toast=5_to_recenter", 2, false },
 
-// The ballistics screens (ui_ballistics.c, ui_scope.c, docs/spec/ballistics.md 7 and 8): Tools > Ballistics, its pages
-// by their row digits; the simulator with the default scope (the fifth), and with the Eliminator (31 down from it)
-// and the Theos 6-36 MRAD (17 down)
-#define BALL		"ok 8 "
-// The firearm page's Calibre row: its first, under the Type row where the shotgun is built (a rifle or a pistol alike,
-// the shotgun the other type)
-#if CONFIG_BALLISTICS_SHOTGUN
-#define BALL_CAL	BALL "2 2 "
-#else
-#define BALL_CAL	BALL "2 1 "
-#endif
-// Up from the main menu's top, a row for each of these the build has
-#if CONFIG_BALLISTICS
-#define HUB_UP_BALLISTICS	"up "
-#else
-#define HUB_UP_BALLISTICS	""
-#endif
+// Up from the main menu's top to Navigation's row, in a build with it
 #if CONFIG_NAVIGATE
 #define HUB_UP_NAVIGATION	"up "
 #else
 #define HUB_UP_NAVIGATION	""
 #endif
-#define BALL_SCOPE(n)	BALL "6 1 " n " ok back 8 "
-#define DOWN13		"down down down down down down down down down down down down down "
-#define DOWN17		"down down down down down down down down down down down down down down down down down "
-#define DOWN31		DOWN17 "down down down down down down down down down down down down down down "
-#define DOWN37		DOWN31 "down down down down down down "
-#define DOWN14		DOWN13 "down "
-#define DOWN4		"down down down down "
-// The .50 BMG's US M8 API (the calibre 10 down from the first, the load after the Hornady A-MAX), then the 12" gong
-// (4 down from the rings) at 100 m
-#define BALL_API_GONG	BALL "2 2 " DOWN4 DOWN4 "down down ok down ok back 8 ctx 1 " DOWN4 "ok 6 1 0 0 ok back"
-// The shotgun (the firearm menu's third: down from the rifle) and its bead, the mallard (11 down from the rings)
-#define BALL_SHOTGUN	BALL "2 1 down ok back "
-// The main page's saved profile under Range (no number): one row more to walk past, the firearm's second on its screen
-#if CONFIG_BALL_PROFILES
-#define DOWN_PROFILE	"down "
-#define N_PROFILE	1
-#define BALL_ROW2	"Profile"
-#else
-#define DOWN_PROFILE	""
-#define N_PROFILE	0
-#define BALL_ROW2	"Firearm"
-#endif
-// The main page's rows after the dope chart: Go shoot (the simulator's), Coriolis, then the map's
-#if CONFIG_BALLISTICS_SIM
-#define BALL_CORI	"9"
-#define DOWN_MARK	DOWN_PROFILE "down down down down down down down down down "
-#else
-#define BALL_CORI	"8"
-#define DOWN_MARK	DOWN_PROFILE "down down down down down down down down "
-#endif
-// Navigation's North magnetic, the variation 2 degrees east, and back Home
-#define NAV_MAG2	"ok 6 9 ctx 0 1 2 up up ok back back back back "
-// The Coriolis page's typed bearing and latitude: after Bearing from and the compass's reading in a build with the
-// compass on the host port (CONFIG_WEATHER)
-#if CONFIG_WEATHER
-#define CORI_BEAR	"4"
-#define CORI_LAT	"5"
-#define CORI_TO_LAT	"down down down down "
-#define CORI_TO_LAT_N	4
-#else
-#define CORI_BEAR	"2"
-#define CORI_LAT	"3"
-#define CORI_TO_LAT	"down down "
-#define CORI_TO_LAT_N	2
-#endif
-#define DOWN11		DOWN4 DOWN4 "down down down "
-// Tools > APRS's Weather row (CONFIG_WEATHER) and Kerchunk link row (CONFIG_KERCHUNK_LINK) sit above SSID: one more
+// Tools > APRS's Weather row (CONFIG_WEATHER) and Tropo link row (CONFIG_TROPO_LINK) sit above SSID: one more
 // Up each from the top to the rows over them
-#if CONFIG_WEATHER && CONFIG_KERCHUNK_LINK
+#if CONFIG_WEATHER && CONFIG_TROPO_LINK
 #define APRS_WX_UP	"up up "
 #define APRS_WX_N	2
-#elif CONFIG_WEATHER || CONFIG_KERCHUNK_LINK
+#elif CONFIG_WEATHER || CONFIG_TROPO_LINK
 #define APRS_WX_UP	"up "
 #define APRS_WX_N	1
 #else
@@ -234,324 +173,25 @@ static const flow_t flows[] = {
 	{ "Weather: an APRS station's", "wx:aprs", TOOLS_WX,
 	  "screen=weather shows=15.0\xb0" "C shows=50%", TOOLS_WX_N, false },
 	{ "Weather: an APRS station's, which and how old", "wx:aprs " TOOLS_WX, "up",
-	  "screen=weather shows=Q2WX-13 shows=9m shows=SW_1.8_m/s hides=Cable", 1, false },
+	  "screen=weather shows=Q2WX-13 shows=9m shows=SW_1.8_m/s hides=12s", 1, false },
 	{ "Weather: the cable's first while it is taken", "wx:live wx:aprs " TOOLS_WX, "up",
-	  "screen=weather shows=Cable hides=Q2WX-13", 1, false },
+	  "screen=weather shows=12s hides=Q2WX-13", 1, false },
+	// The two sources' settings end the list, with a reading or without: OK changes one
+	{ "Weather: the sources' rows without a reading", "", TOOLS_WX,
+	  "screen=weather shows=Cable_weather shows=APRS_weather shows=All wx_host=1 wx_heard=0", TOOLS_WX_N, false },
+	{ "Weather: Cable weather off, the station's reading", "wx:live wx:aprs " TOOLS_WX, "up up ok",
+	  "screen=weather focus=Cable_weather wx_host=0 shows=Q2WX-13 hides=12s", 3, false },
+	{ "Weather: Cable weather on again", "wx:live wx:aprs " TOOLS_WX "up up ok", "ok",
+	  "screen=weather wx_host=1 shows=12s hides=Q2WX-13", 1, false },
+	{ "Weather: APRS weather, ours alone", "wx:aprs " TOOLS_WX, "up ok",
+	  "screen=weather focus=APRS_weather wx_heard=1 hides=Q2WX-13", 2, false },
+	{ "Weather: APRS weather off", "wx:aprs " TOOLS_WX "up ok", "ok", "screen=weather wx_heard=2 hides=Q2WX-13", 1,
+	  false },
+	{ "Weather: APRS weather, all again", "wx:aprs " TOOLS_WX "up ok ok", "ok",
+	  "screen=weather wx_heard=0 shows=All shows=Q2WX-13", 1, false },
+	{ "Weather: OK on a reading's row changes nothing", "wx:live", TOOLS_WX "ok",
+	  "screen=weather wx_host=1 wx_heard=0 shows=22.6\xb0" "C", TOOLS_WX_N + 1, false },
 	{ "Weather Back: where it came from, on Weather", TOOLS_WX, "back", WX_FROM " focus=Weather", 1, false },
-#endif
-#if CONFIG_BALLISTICS
-	{ "Ballistics opens from the main menu", "", BALL, "screen=ballistics", 2, false },
-	{ "Ballistics the rifle page", BALL, "2", "screen=ball-rifle", 1, false },
-	{ "Ballistics the weather page", BALL, "3", "screen=ball-weather", 1, false },
-#if CONFIG_WEATHER
-	// The weather from the sensor on the host port (docs/spec/weather.md 3): the page shows it, the main page uses it
-	{ "Ballistics the weather page: no sensor", BALL, "3", "screen=ball-weather shows=No_reading", 1, false },
-	{ "Ballistics the weather page: the sensor's reading", "wx:live " BALL, "3",
-	  "screen=ball-weather shows=22.6\xb0_59%_1012hPa", 1, false },
-	{ "Ballistics the main page: the sensor's weather", "wx:live " BALL, DOWN_PROFILE "down down",
-	  "screen=ballistics focus=Weather shows=Cable,_22.6", 2 + N_PROFILE, false },
-	{ "Ballistics the weather typed: the sensor not used", "wx:live " BALL "3", "1 back",
-	  "screen=ballistics hides=Cable,_22.6", 2, true },
-	// Which readings the radio takes (stored with APRS's settings): the cable's, then any APRS station's
-	{ "Ballistics the weather page: the sources", "wx:live " BALL, "3",
-	  "screen=ball-weather shows=Cable_weather shows=APRS_weather shows=All", 1, false },
-	{ "Ballistics the cable's weather off: the station's", "wx:live wx:aprs " BALL "3", "3",
-	  "screen=ball-weather shows=Q2WX-13 shows=15.0\xb0_50%_1008hPa wx_host=0", 1, false },
-	{ "Ballistics the station's weather on the main page", "wx:live wx:aprs " BALL "3 3", "back",
-	  "screen=ballistics focus=Weather shows=Q2WX-13,_15.0", 1, false },
-	{ "Ballistics APRS weather: our callsign's only", "wx:aprs " BALL "3", "4",
-	  "screen=ball-weather shows=Q0SIM shows=No_reading", 1, false },
-	{ "Ballistics APRS weather: off", "wx:aprs " BALL "3", "4 4",
-	  "screen=ball-weather shows=No_reading hides=Q0SIM", 2, false },
-	{ "Ballistics APRS weather: all again", "wx:aprs " BALL "3", "4 4 4",
-	  "screen=ball-weather shows=All shows=Q2WX-13 wx_heard=0", 3, false },
-	// Whether our beacons send it is Tools > APRS's Send weather alone: not on this page
-	{ "Ballistics Send weather is the APRS page's", "wx:live " BALL "3", "", "screen=ball-weather hides=Send_weather", 0,
-	  false },
-	// None of the weather rows turns beacons on or sends anything: that is Tools > APRS's (Beacons, Send now)
-	{ "Ballistics weather rows never start APRS", "wx:live wx:aprs " BALL "3", "3 4 3 4 4",
-	  "screen=ball-weather aprs_on=0 aprs_sent=0", 5, false },
-#endif
-	{ "Ballistics the wind page", BALL, "4", "screen=ball-wind", 1, false },
-	{ "Ballistics the scope page", BALL, "6", "screen=ball-scope", 1, false },
-#if CONFIG_BALLISTICS_SIM
-	{ "Ballistics the scope picker", BALL "6", "1", "screen=ball-pick", 1, false },
-#endif
-	{ "Ballistics the dope chart's settings", BALL, "7", "screen=ball-dope-set", 1, false },
-	// The chart: the elevation in the scope's unit, no clicks; the wind's column only with a wind entered
-	{ "Ballistics the dope chart: no wind, no wind column", BALL "7", "1",
-	  "screen=ball-dope shows=mil shows=fps hides=wind hides=clk", 1, false },
-	{ "Ballistics the dope chart: a wind, its column", BALL "4 2 5 0 ok back 7", "1",
-	  "screen=ball-dope shows=wind shows=L0.", 1, false },
-	// From past To: the ranges between them, not an empty chart
-	{ "Ballistics the dope chart: From past To", BALL "7 2 9 0 0 ok 3 1 0 0 ok 4 3 0 0 ok 1", "",
-	  "screen=ball-dope shows=300 hides=Working", 0, false },
-	{ "Ballistics the dope chart: From past To, to From", BALL "7 2 9 0 0 ok 3 1 0 0 ok 4 3 0 0 ok 1",
-	  "down down down down down down", "screen=ball-dope shows=900 hides=1000", 6, false },
-	// More ranges than its 40 rows: the chart says so at its end
-	{ "Ballistics the dope chart: 40 rows at most", BALL "7 3 5 ok 4 1 0 0 0 ok 1 " DOWN37 DOWN4, "down",
-	  "screen=ball-dope shows=40_rows_at_most", 1, false },
-#if CONFIG_BALLISTICS_SIM
-	{ "Ballistics the simulator", BALL, "8", "screen=scope", 1, false },
-	{ "Ballistics the simulator's menu", BALL "8", "ctx", "screen=scope-menu", 1, false },
-	{ "Ballistics * dials the simulator's turrets, not quick settings", BALL "8", "quick",
-	  "screen=scope toast=Dialed_for_the_target", 1, false },
-	{ "Ballistics the Eliminator's * ranges the target", BALL_SCOPE(DOWN31), "quick wait:200", "screen=scope lrf=300",
-	  2, true },
-	{ "Ballistics the Eliminator ranges the sky: RANGE ERROR", BALL_SCOPE(DOWN31) "long:2 long:2", "quick wait:200",
-	  "screen=scope lrf=-1", 2, true },
-	{ "Ballistics the Eliminator under the target: the ground behind it", BALL_SCOPE(DOWN31) "long:8", "quick wait:200",
-	  "screen=scope lrf=420", 2, true },
-	{ "Ballistics the Eliminator lower still: the ground in front", BALL_SCOPE(DOWN31) "long:8 8 8 8 8",
-	  "quick wait:200", "screen=scope lrf=165", 2, true },
-	{ "Ballistics the Eliminator on the snowfield reads a fir", BALL_SCOPE(DOWN31) "ctx 4 4 4 back long:1 4 4 4 4",
-	  "quick wait:200", "screen=scope lrf=779", 2, true },
-	{ "Ballistics the Theos stops 5 clicks under zero", BALL_SCOPE(DOWN17) "0", "down down down down down down",
-	  "screen=scope toast=Turret_at_its_stop shows=D0.5", 6, true },
-	// A pistol's iron sights (the last in the list, 37 down from the default): no power to turn
-	{ "Ballistics the Glock's iron sights: no zoom", BALL_SCOPE(DOWN37), "3", "screen=scope shows=Irons "
-	  "toast=Iron_sights:_no_zoom", 1, true },
-	// ... a shot with them: the pistol flips up about the wrists, the slide's top and front coming into view
-	{ "Ballistics a pistol shot flips the pistol up", BALL_SCOPE(DOWN37), "ok wait:100", "screen=scope shows=Irons", 1,
-	  true },
-	// The car (the last target): broadside, a shot at its middle goes through the front door, both front seats' backs
-	// and out the far door (the cutaway's list of them: ball_tall_flows)
-	{ "Ballistics the car: a shot through it", BALL "8 ctx 1 " DOWN14 "ok back", "ok wait:800",
-	  "screen=scope toast=Out_at_1205_fps", 1, true },
-	// ... and only ever square on: from broadside the Live target row goes on to head on
-	{ "Ballistics a car stands square on only", BALL "8 ctx 1 " DOWN14 "ok", "2", "screen=scope-menu shows=Facing", 1,
-	  true },
-	// The reptilian in the car (the row after the facing): at the wheel, then beside the driver
-	{ "Ballistics the reptilian takes the wheel", BALL "8 ctx 1 " DOWN14 "ok", "3", "screen=scope-menu shows=Driving",
-	  1, true },
-	{ "Ballistics the reptilian rides beside the driver", BALL "8 ctx 1 " DOWN14 "ok", "3 3",
-	  "screen=scope-menu shows=Passenger", 2, true },
-	// ... at 100 m broadside a shot at the car's middle goes through the door into its spine; head on, low and on its
-	// side, the engine block stops the bullet short of its shins
-	{ "Ballistics a shot through the door into the reptilian at the wheel",
-	  BALL "8 ctx 1 " DOWN14 "ok 3 6 1 0 0 ok back", "ok wait:800", "screen=scope toast=Spine:_down_at_once", 1, true },
-	{ "Ballistics the engine block covers the reptilian head on",
-	  BALL "8 ctx 1 " DOWN14 "ok 2 3 6 1 0 0 ok back 4 4 4 4 8 8 8 8 8 8", "ok wait:800",
-	  "screen=scope toast=Cover:_Engine_block", 1, true },
-#endif
-	// Navigation is on the main menu as well as under Tools: 9, and Back comes back to the menu
-	{ "Nav from the main menu: 9", "", "ok 9", "screen=nav", 2, false },
-	{ "Nav from the main menu: Back to it", "ok 9", "back", "screen=hub", 1, false },
-	// a key that opens a menu sounds the menu sound (UI_BEEP_MENU, 10), one that leaves it the back sound (11), one
-	// that changes something where it is the key tone alone (0)
-	{ "Menu sound: a key opens the main menu", "", "ok", "screen=hub beep=10", 1, false },
-	{ "Menu sound: a key opens a page", "ok", "9", "screen=nav beep=10", 1, false },
-	{ "Back sound: Back leaves the menu", "ok", "back", "screen=home beep=11", 1, false },
-	{ "Back sound: long Back goes Home from deep", "ok 6 2 ok ctx 0", "long:back", "screen=home beep=11", 1, false },
-	{ "Key tone alone: a change inside a menu", "ok 6 2 ok ctx 0", "3", "screen=nav-settings beep=0", 1, false },
-	{ "Key tone alone: moving down a menu", "ok", "down", "screen=hub beep=0", 1, false },
-	{ "Nav under Tools still", "", "ok 6 9", "screen=nav", 3, false },
-	// The main page's rows say what they open; a rifle or a pistol alike, the firearm's page starts at its calibre
-	{ "Ballistics the main page: under Range the profile, or the firearm", "", BALL,
-	  "screen=ballistics shows=" BALL_ROW2, 4, false },
-#if !CONFIG_BALLISTICS_SHOTGUN
-	{ "Ballistics the firearm: no type, its calibre first", BALL, "2", "screen=ball-rifle shows=Calibre hides=Type",
-	  1, false },
-#endif
-	// The range steps 20 m, to the next multiple of 20 from a typed range
-	{ "Ballistics Up steps the range 20 m", BALL "1", "up up ok", "screen=ballistics shows=340_m", 3, false },
-	{ "Ballistics Up from a typed range: the next 20 m", BALL "1 3 1 5", "up ok", "screen=ballistics shows=320_m", 2,
-	  false },
-	{ "Ballistics Down from a typed range: the 20 m under it", BALL "1 3 1 5", "down ok",
-	  "screen=ballistics shows=300_m", 2, false },
-	// Coriolis (docs/spec/ballistics.md 7.1): both parts of the earth's turn, sideways from the latitude, up shooting
-	// east and down west from the bearing too (the Eotvos part); a page of its own, what it does at the range over
-	// its rows. At the equator (no fix: the latitude 0.0) only the up or down part
-	{ "Ballistics Coriolis has its page", BALL, BALL_CORI, "screen=ball-coriolis shows=Bearing", 1, false },
-#if CONFIG_WEATHER
-	{ "Ballistics Coriolis: the bearing typed or the compass's", BALL, BALL_CORI,
-	  "screen=ball-coriolis shows=Bearing_from shows=Typed", 1, false },
-#endif
-	{ "Ballistics Coriolis off: what it would do", BALL, BALL_CORI,
-	  "screen=ball-coriolis shows=would shows=0.6_cm_right", 1, false },
-	{ "Ballistics Coriolis on: in the solution", BALL BALL_CORI, "1", "screen=ball-coriolis shows=it_moves", 1, false },
-	{ "Ballistics Coriolis: up shooting east", "gps:search " BALL BALL_CORI, CORI_BEAR " 9 0 ok",
-	  "screen=ball-coriolis shows=cm_up", 4, false },
-	{ "Ballistics Coriolis: down shooting west", "gps:search " BALL BALL_CORI, CORI_BEAR " 2 7 0 ok",
-	  "screen=ball-coriolis shows=cm_down", 5, false },
-	{ "Ballistics Coriolis: none at the equator shooting north", "gps:search " BALL BALL_CORI, "1",
-	  "screen=ball-coriolis shows=under_1_mm", 1, false },
-	{ "Ballistics Coriolis on: the main page says the bearing", BALL BALL_CORI " " CORI_BEAR " 9 0 ok", "1 back",
-	  "screen=ballistics shows=On,_90\xb0", 2, false },
-	{ "Ballistics Coriolis: the bearing typed from magnetic north", NAV_MAG2 BALL BALL_CORI, CORI_BEAR " 9 0 ok",
-	  "screen=ball-coriolis shows=90\xb0" "M", 4, false },
-	// Its latitude is the GPS's while it has a fix (Boston's), and stays the last one without; typed only then
-	{ "Ballistics Coriolis: the latitude from the GPS", BALL, BALL_CORI " " CORI_TO_LAT,
-	  "screen=ball-coriolis shows=42.4\xb0" "_N,_GPS", 1 + CORI_TO_LAT_N, false },
-	{ "Ballistics Coriolis: no typing the GPS's latitude", BALL BALL_CORI, CORI_LAT,
-	  "screen=ball-coriolis toast=Latitude_from_the_GPS shows=42.4\xb0" "_N,_GPS", 1, false },
-	{ "Ballistics Coriolis: the fix lost, the last latitude", BALL BALL_CORI " " CORI_TO_LAT, "gps:search",
-	  "screen=ball-coriolis shows=42.4\xb0" "_N hides=N,_GPS", 0, false },
-	{ "Ballistics Coriolis: no fix, a latitude typed", "gps:search " BALL BALL_CORI, CORI_LAT " 3 7 7 ok",
-	  "screen=ball-coriolis shows=37.7\xb0" "_N hides=N,_GPS", 5, false },
-#if CONFIG_WEATHER
-	// The bearing from a compass on the host port: what it reads, used while Bearing from says so, OK takes it as the
-	// typed one. A magnetic heading is made true by the navigation's variation, which it has only with its North
-	// magnetic; the bearings shown from that north
-	{ "Ballistics Coriolis: the compass's reading", "compass:true " BALL, BALL_CORI " down down",
-	  "screen=ball-coriolis shows=87.5\xb0", 3, false },
-	{ "Ballistics Coriolis: the compass's bearing in use", "compass:true " BALL BALL_CORI, "1 2 back",
-	  "screen=ballistics shows=Compass,_88\xb0", 3, false },
-	{ "Ballistics Coriolis: the compass gone, the typed bearing", "compass:true " BALL BALL_CORI " 1 2 back",
-	  "compass:off", "screen=ballistics shows=On,_0\xb0", 0, false },
-	{ "Ballistics Coriolis: OK on the compass takes its bearing", "gps:search compass:true " BALL BALL_CORI, "3",
-	  "screen=ball-coriolis toast=Bearing_taken_from_the_compass shows=cm_up", 1, false },
-	{ "Ballistics Coriolis: no compass, no bearing to take", BALL BALL_CORI, "3",
-	  "screen=ball-coriolis toast=No_compass_reading", 1, false },
-	{ "Ballistics Coriolis: a magnetic compass, no variation", "compass:mag " BALL BALL_CORI, "1 2 3",
-	  "screen=ball-coriolis toast=Magnetic:_set_North_and_its_variation_in_Navigate", 3, false },
-	{ "Ballistics Coriolis: a magnetic compass, the typed bearing used", "compass:mag " BALL BALL_CORI " 1 2", "back",
-	  "screen=ballistics shows=On,_0\xb0", 1, false },
-	{ "Ballistics Coriolis: a magnetic compass made true", "compass:mag " NAV_MAG2 BALL BALL_CORI, "1 2 back",
-	  "screen=ballistics shows=Compass,_67\xb0" "M", 3, false },
-	// A phone's aim (7.3: the Pi's Sight page): the typed bearing and the incline, on any screen, said in a toast; the
-	// profile saved at once away from the calculator
-	{ "Ballistics a phone's aim on any screen", "", "aim:true",
-	  "screen=home toast=From_the_phone:_88\xb0,_+12\xb0", 0, true },
-	{ "Ballistics a phone's aim: Coriolis on that bearing", "aim:true " BALL BALL_CORI " 1", "back",
-	  "screen=ballistics shows=On,_88\xb0", 1, true },
-	{ "Ballistics a phone's aim: the angle alone", BALL, "aim:tilt",
-	  "screen=ballistics toast=From_the_phone:_+4\xb0", 0, true },
-	{ "Ballistics a phone's magnetic aim: no variation, no bearing", BALL, "aim:mag",
-	  "toast=From_the_phone:_-12\xb0;_magnetic_bearing_left_out", 0, true },
-	{ "Ballistics a phone's magnetic aim made true", NAV_MAG2 BALL, "aim:mag",
-	  "toast=From_the_phone:_67\xb0" "M,_-12\xb0", 0, true },
-	// A rangefinder's: the range and the angle, the main page's solution worked out for them
-	{ "Ballistics a rangefinder's range and angle", BALL, "aim:lrf",
-	  "screen=ballistics toast=From_the_rangefinder:_412_m,_-8\xb0 shows=412_m", 0, true },
-	// The Pi's settings page: a value as its row sets it, saved at once; a calibre with its first load and that load's
-	// figures; one the firearm can't have refused; a load's BC typed makes it one's own; any screen
-	{ "Ballistics a setting from the Pi", BALL, "ballset:7,200", "screen=ballistics toast=From_the_Pi:_Zero_range_200_m",
-	  0, true },
-	{ "Ballistics a setting from the Pi, on any screen", "", "ballset:7,200",
-	  "screen=home toast=From_the_Pi:_Zero_range_200_m", 0, true },
-	{ "Ballistics a calibre from the Pi and its first load", BALL, "ballset:0,5",
-	  "toast=From_the_Pi:_Calibre_.308_Win shows=.308", 0, true },
-	{ "Ballistics a pistol's calibre from the Pi, as a rifle's", BALL, "ballset:0,11",
-	  "toast=From_the_Pi:_Calibre_9mm_Luger", 0, true },
-	{ "Ballistics a calibre the radio hasn't, from the Pi: refused", BALL, "ballset:0,99",
-	  "toast=From_the_Pi:_1_not_taken", 0, false },
-	{ "Ballistics settings from the Pi: three, one refused", BALL, "ballset:7,200,14,250,1,999",
-	  "toast=From_the_Pi:_2_settings;_1_not_taken", 0, true },
-	{ "Ballistics the BC from the Pi: one's own load", BALL, "ballset:2,505 " DOWN_PROFILE "down",
-	  "toast=From_the_Pi:_BC_0.505 shows=Own_load", 1 + N_PROFILE, true },
-	// A computer watching (the debug link's BALL, 7.5): the solution worked out on any screen, then the chart and the
-	// effect when it wants them, all published; a setting from the Pi in what it reads at once
-	{ "Ballistics a computer watching: the solution from Home", "", "ballwatch:0",
-	  "screen=home ballflags=3 ballmain=Up_ ballvalue15=300", 0, false },
-	{ "Ballistics a computer watching: the chart too", "", "ballwatch:1", "ballflags=11 ballrows=11", 0, false },
-	{ "Ballistics a computer watching: Coriolis's effect", "", "ballwatch:2",
-	  "ballflags=7 balleffect=On,_it_would_move_the_shot", 0, false },
-	{ "Ballistics a computer watching: a setting from the Pi in it", "ballwatch:1", "ballset:15,500",
-	  "ballvalue15=500 ballflags=11 ballrows=11", 0, true },
-#endif
-#if CONFIG_BALL_PROFILES
-	// Saved profiles (4.2): the main page's Profile under Range, with no number (2 is the firearm's still); its list,
-	// Save as new with the calibre's name to start from, in use from then on, a star once a value it keeps changes
-	{ "Ballistics Profile under Range: none yet", BALL, "", "screen=ballistics shows=Profile shows=None", 0, false },
-	{ "Ballistics Profile has no number: 2 is the firearm", BALL, "2", "screen=ball-rifle", 1, false },
-	{ "Ballistics Profile opens the list: Save as new alone", BALL, "down ok",
-	  "screen=ball-profiles count=1 shows=Save_as_new shows=Save_the_firearm", 2, false },
-	{ "Ballistics Save as new: the calibre's name to start from", BALL "down ok", "ok",
-	  "screen=text shows=6.5_Creedmoor", 1, false },
-	{ "Ballistics Save as new: saved and in use, on the main page", BALL "down ok ok", "ok",
-	  "screen=ballistics toast=Saved_6.5_Creedmoor book=1 book1=6.5_Creedmoor shows=6.5_Creedmoor", 1, true },
-#endif
-#if CONFIG_BALL_PROFILES && COMPASS_BUILT
-	// (set up from the host port: the Pi's settings and operations, PTNBS and PTNBP)
-	{ "Ballistics the profile in use changed: a star", BALL "down ok ok ok", "ballset:7,200 wait:4000",
-	  "screen=ballistics shows=6.5_Creedmoor*", 0, true },
-	{ "Ballistics a value a profile doesn't keep: no star", BALL "down ok ok ok", "ballset:15,500 wait:4000",
-	  "screen=ballistics shows=6.5_Creedmoor hides=6.5_Creedmoor*", 0, true },
-	// The list and a profile's page: the one in use said; Save changes on it once it changed (first then, no question:
-	// the star goes); Load puts a profile's values back (the zero here) and goes to the main page; Delete asks first,
-	// No first
-	{ "Ballistics the list: the profile in use", "ballop:S,0,Alpha", BALL "down ok",
-	  "screen=ball-profiles count=2 shows=Alpha shows=In_use", 4, true },
-	{ "Ballistics a profile's page: the one in use, unchanged", "ballop:S,0,Alpha", BALL "down ok ok",
-	  "screen=ball-profile count=3 shows=Alpha shows=Load shows=Rename shows=Delete hides=Save_changes shows=In_use.",
-	  5, true },
-	{ "Ballistics Save changes: the one in use changed, first", "ballop:S,0,Alpha ballset:7,200", BALL "down ok ok",
-	  "screen=ball-profile count=4 focus=Save_changes shows=changed_since_it_was_saved", 5, true },
-	{ "Ballistics Save changes: saved, the star gone", "ballop:S,0,Alpha ballset:7,200", BALL "down ok ok ok",
-	  "screen=ballistics toast=Saved_Alpha shows=Alpha hides=Alpha*", 6, true },
-	{ "Ballistics Save changes: not on one not in use", "ballop:S,0,Alpha ballop:S,0,Bravo ballset:7,200",
-	  BALL "down ok ok", "screen=ball-profile count=3 shows=Alpha hides=Save_changes", 5, true },
-	{ "Ballistics Load: its values back, on the main page", "ballop:S,0,Alpha ballset:7,200 ballop:S,0,Bravo",
-	  BALL "down ok ok ok ballwatch:0", "screen=ballistics toast=Loaded_Alpha shows=Alpha ballvalue7=100 ballvalue64=1",
-	  6, true },
-	{ "Ballistics Rename: the name editor, then the new name", "ballop:S,0,Alpha", BALL "down ok ok down ok back ok",
-	  "screen=ball-profile toast=Renamed_Alph book1=Alph shows=Alph", 9, true },
-	{ "Ballistics Delete: asks first, No first", "ballop:S,0,Alpha", BALL "down ok ok down down ok",
-	  "screen=ball-profile-ask focus=No,_keep_it shows=Yes,_delete shows=Delete_the_profile_Alpha?", 8, true },
-	{ "Ballistics Delete: No keeps it", "ballop:S,0,Alpha", BALL "down ok ok down down ok ok",
-	  "screen=ball-profiles book=1 count=2", 9, true },
-	{ "Ballistics Delete: then gone", "ballop:S,0,Alpha", BALL "down ok ok down down ok down ok",
-	  "screen=ball-profiles toast=Deleted_Alpha book=0 count=1", 10, true },
-	{ "Ballistics Delete the one in use: none in use", "ballop:S,0,Alpha", BALL "down ok ok down down ok down ok back",
-	  "screen=ballistics shows=None ballvalue64=0", 11, true },
-	// From the Pi (PTNBP), on any screen: saved, loaded, renamed, deleted, each said; a load of an empty slot, a ninth
-	// profile refused
-	{ "Ballistics a profile saved from the Pi", "", "ballop:S,0,Tikka",
-	  "screen=home toast=From_the_Pi:_Saved_Tikka book=1 book1=Tikka", 0, true },
-	{ "Ballistics a profile loaded from the Pi", "ballop:S,0,Alpha ballset:7,200", "ballop:L,1",
-	  "toast=From_the_Pi:_Loaded_Alpha", 0, true },
-	{ "Ballistics a profile renamed from the Pi", "ballop:S,0,Alpha", "ballop:R,1,Bravo",
-	  "toast=From_the_Pi:_Renamed_Bravo book1=Bravo", 0, true },
-	{ "Ballistics a profile deleted from the Pi", "ballop:S,0,Alpha", "ballop:D,1",
-	  "toast=From_the_Pi:_Deleted_Alpha book=0", 0, true },
-	{ "Ballistics an empty profile loaded from the Pi: refused", "", "ballop:L,5",
-	  "toast=From_the_Pi:_No_such_profile book=0", 0, false },
-	{ "Ballistics a ninth profile from the Pi: refused", "ballop:S,0,P1 ballop:S,0,P2 ballop:S,0,P3 ballop:S,0,P4 "
-	  "ballop:S,0,P5 ballop:S,0,P6 ballop:S,0,P7 ballop:S,0,P8", "ballop:S,0,P9",
-	  "toast=From_the_Pi:_8_profiles_at_most book=8 book8=P8", 0, true },
-	{ "Ballistics eight profiles: no Save as new", "ballop:S,0,P1 ballop:S,0,P2 ballop:S,0,P3 ballop:S,0,P4 "
-	  "ballop:S,0,P5 ballop:S,0,P6 ballop:S,0,P7 ballop:S,0,P8", BALL "down ok", "screen=ball-profiles count=8 hides=Save_as_new",
-	  4, true },
-#endif
-#if CONFIG_BALLISTICS_SHOTGUN
-	{ "Ballistics the firearm's type: a rifle or pistol, or the shotgun", BALL "2", "1",
-	  "screen=ball-pick shows=Rifle_or_pistol shows=Shotgun_12_ga", 1, false },
-#endif
-	// One calibre list, a rifle's and a pistol's (the pistols' near its end: Up from the top wraps to them)
-	{ "Ballistics a pistol's calibre in the one list", BALL_CAL, "up up up up",
-	  "screen=ball-pick shows=.45_ACP", 4, false },
-	{ "Ballistics a pistol's calibre: then its loads", BALL_CAL, "up up up up up ok",
-	  "screen=ball-pick shows=Load shows=115_FMJ", 6, false },
-	{ "Ballistics a calibre: then its loads", BALL_CAL, "ok", "screen=ball-pick shows=Load", 1, false },
-#if CONFIG_BALLISTICS_SIM
-	// The shotgun looks down its rib at the bead; its pattern close up, every pellet on the paper or past it
-	{ "Ballistics the shotgun's bead and rib", BALL_SHOTGUN, "8", "screen=scope shows=Bead", 1, true },
-	// The 1/2" AR500 gong: the default load only takes its paint off; the M8 API goes through it; long 9 a new plate
-	{ "Ballistics the API goes through the gong", BALL_API_GONG, "ok wait:800", "screen=scope toast=Through!_Out_at", 1,
-	  true },
-	{ "Ballistics long 9 hangs a new plate", BALL "8 ctx 1 " DOWN4 "ok back", "long:9", "screen=scope toast=New_plate",
-	  1, true },
-	// The wind flags: at other distances, or none (OK steps them round from halfway)
-	{ "Ballistics the wind flags can go", BALL "8 ctx", "5 5 5 5 5", "screen=scope-menu shows=None", 5, true },
-	// The gel block: the shot's depth and what the bullet kept; 9 a fresh block
-	{ "Ballistics the gel block tells the depth", BALL "8 ctx 1 " DOWN13 "ok back", "ok wait:400",
-	  "screen=scope toast=Gel:_36_cm,_kept_50_%", 1, false },
-#endif
-#if CONFIG_NAVIGATE
-	// Mark target on map: the target where the range and bearing put it, the shot here, joined on the map (drawn names
-	// and the distance need a screen with room for them: checked where every layout has it, the waypoints)
-	{ "Ballistics marks the target and the shot on the map", BALL DOWN_MARK,
-	  "ok wait:300", "screen=ballistics navwpts=10 toast=Target_and_shot_marked_on_the_map", 1, false },
-	{ "Ballistics the map shows the target and the shot", BALL DOWN_MARK "ok "
-	  "wait:300 back back back back", "ok 6 2 ok", "screen=nav navwpts=10 navhunt=shown", 4, false },
-	{ "Nav Hunt marks: shown at first, hidden in the settings", "ok 6 9 ctx 0",
-	  "down down down down down down down down down down ok", "screen=nav-settings navhunt=hidden "
-	  "toast=Hunt_marks_hidden shows=Hidden", 11, false },
-	{ "Ballistics hidden hunt marks leave the map", "ok 6 9 ctx 0 down down down down down down down down down down ok "
-	  "back back back back " BALL DOWN_MARK "ok wait:300 back back back back",
-	  "ok 6 2 ok", "screen=nav navwpts=10 navhunt=hidden hides=Tgt_300m", 4, false },
-#endif
 #endif
 #if CONFIG_NAVIGATE
 	// Navigation (ui_navigate.c, docs/spec/navigate.md). OK on Position puts the map in place of the GPS pages, so it
@@ -1857,14 +1497,14 @@ static const flow_t flows[] = {
 	{ "G GPS grid page", "ok 6 2", "4", "shows=FN42li", 1, false },
 	{ "G GPS pages wrap", "ok 6 2", "up down", "shows=Status", 2, false },
 	{ "A KISS on USB", "ok 6 8", "up up up up " APRS_WX_UP "ok", "aprs_kiss=1", 5 + APRS_WX_N, false },
-#if CONFIG_KERCHUNK_LINK
-	// The Kerchunk link (docs/spec/kerchunk-link.md 4): over SSID; on, the Frequency row is the link's channel, typed
-	{ "A Kerchunk link on", "ok 6 8", "up up ok", "aprs_link=1 shows=Kerchunk_link", 3, false },
-	{ "A Kerchunk link: Frequency is its channel", "ok 6 8 up up ok back 8", "", "shows=432.650 hides=N_America", 0,
+#if CONFIG_TROPO_LINK
+	// The Tropo link (docs/spec/tropo-link.md 4): over SSID; on, the Frequency row is the link's channel, typed
+	{ "A Tropo link on", "ok 6 8", "up up ok", "aprs_link=1 shows=Tropo_link", 3, false },
+	{ "A Tropo link: Frequency is its channel", "ok 6 8 up up ok back 8", "", "shows=432.650 hides=N_America", 0,
 	  false },
-	{ "A Kerchunk link: its channel typed", "ok 6 8 up up ok 3", "4 3 3 5 0 0 ok",
+	{ "A Tropo link: its channel typed", "ok 6 8 up up ok 3", "4 3 3 5 0 0 ok",
 	  "aprs_link_hz=433500000 aprs_region=0 shows=433.500", 7, false },
-	{ "A Kerchunk link off: the region again", "ok 6 8 up up ok ok back 8", "", "aprs_link=0 shows=N_America", 0,
+	{ "A Tropo link off: the region again", "ok 6 8 up up ok ok back 8", "", "aprs_link=0 shows=N_America", 0,
 	  false },
 #endif
 	// SSID: the last row (set once); OK steps up and wraps, a long OK steps back
@@ -1874,8 +1514,8 @@ static const flow_t flows[] = {
 	{ "A SSID wraps 15 to 0", "ok 6 8 up ok ok ok ok ok ok ok ok", "ok", "aprs_ssid=0", 1, false },
 #if CONFIG_WEATHER
 	// Weather in our beacons: in the comment, then off, then a weather station's reports too, then back. Above SSID,
-	// and above the Kerchunk link's row when it has one
-#if CONFIG_KERCHUNK_LINK
+	// and above the Tropo link's row when it has one
+#if CONFIG_TROPO_LINK
 #define TO_WX		"up up up"
 #define TO_WX_N		3
 #else
@@ -2284,36 +1924,6 @@ static const flow_t home_info_flows[] = {
 };
 #endif
 
-#if CONFIG_BALLISTICS && CONFIG_BALLISTICS_SIM
-// On a 240x320 screen and a radio with a knob: the power ring on the range turned with it as 1 and 3 do; the car's
-// cutaway, too long a list for the small screens' panel
-static const flow_t ball_tall_flows[] = {
-	{ "Ballistics the knob turns the scope's power ring", BALL "8", "enc+ enc+ wait:400", "screen=scope shows=14x", 2,
-	  false },
-	// the parts the shot went through, in order; with the reptilian at the wheel, it among them and what it did
-	{ "Ballistics the car's cutaway lists the parts", BALL "8 ctx 1 " DOWN14 "ok back", "ok wait:800",
-	  "screen=scope shows=Door>Seat>Seat>Door", 1, true },
-	{ "Ballistics the cutaway shows the reptilian hit", BALL "8 ctx 1 " DOWN14 "ok 3 6 1 0 0 ok back", "ok wait:800",
-	  "screen=scope shows=Door>Seat>Reptilian", 1, true },
-	// paper: a hit's close-up and its score (the rings at 100 m: in the 10)
-	{ "Ballistics a hit on paper close up", BALL "8 ctx 6 1 0 0 ok back", "ok wait:800", "screen=scope shows=Ring_10", 1,
-	  true },
-	// the main page's row that opens the range: Go shoot
-	{ "Ballistics the main page: Go shoot", "", BALL DOWN_PROFILE "down down down down down down down",
-	  "screen=ballistics focus=Go_shoot", 9 + N_PROFILE, false },
-	// a shotgun's pattern: the paper with every pellet, how many in the 30 inch circle, the string's length
-	{ "Ballistics a shotgun's pattern close up", BALL_SHOTGUN "8", "ok wait:400",
-	  "screen=scope shows=in_30_in: shows=m_long", 1, true },
-	// ... on a mallard: the pellets round it on the left, every pellet's path in it on the right
-	{ "Ballistics every pellet in the mallard", BALL_SHOTGUN "8 ctx 1 " DOWN11 "ok back", "ok wait:400",
-	  "screen=scope shows=pellets shows=String", 1, true },
-	// steel: the plate round the hit and what it did (the API through it; the default load: the paint off)
-	{ "Ballistics the gong's close up: through the plate", BALL_API_GONG, "ok wait:800",
-	  "screen=scope shows=Through_the_plate shows=1_hole", 1, true },
-	{ "Ballistics the gong's close up: the paint off", BALL "8 ctx 1 " DOWN4 "ok 6 1 0 0 ok back", "ok wait:800",
-	  "screen=scope shows=Paint_off", 1, true },
-};
-#endif
 
 #if CONFIG_NAVIGATE
 // The pages turned with Left / Right (key map M), and with the knob (K and V have no Left / Right)
@@ -2693,8 +2303,6 @@ static const flow_t flows_k[] = {
 	{ "N encoder: back up a list", "ok enc+ enc+", "enc-", "focus=Messages", 1, false },
 #if CONFIG_NAVIGATE
 	{ "N encoder: wraps up to the last row", "ok", "enc-", "focus=Navigation", 1, false },
-#elif CONFIG_BALLISTICS
-	{ "N encoder: wraps up to the last row", "ok", "enc-", "focus=Ballistics", 1, false },
 #else
 	{ "N encoder: wraps up to the last row", "ok", "enc-", "focus=Settings", 1, false },
 #endif
@@ -2731,9 +2339,9 @@ static const flow_t flows_f[] = {
 	  "writes=1 toast=Saved_channel_3", 1, true },
 #endif
 	// No programmable keys: the Keys group ends at its three general rows (ui.md 3.1)
-	// (Settings is the main menu's last row but for Ballistics and Navigation, when the build has them)
+	// (Settings is the main menu's last row but for Navigation, when the build has it)
 	{ "F no key rows without keys",
-	  "ok up " HUB_UP_BALLISTICS HUB_UP_NAVIGATION "ok up up up up up ok", "down down down", "focus=Long hides=Key_1", 3,
+	  "ok up " HUB_UP_NAVIGATION "ok up up up up up ok", "down down down", "focus=Long hides=Key_1", 3,
 	  false },
 #if CONFIG_ZONE_EDIT
 	// No CONTEXT: long OK opens a zone's list in Zones and Channel actions in the list (information-architecture 7.5)
@@ -3685,10 +3293,6 @@ int main(void)
 #if CONFIG_NAVIGATE
 	for (size_t i = 0; i < sizeof nav_tall_flows / sizeof nav_tall_flows[0]; i++)
 		run_flow(&nav_tall_flows[i], sim_geom_find("240x320i10x5"), SIM_MAP_K, "K 240x320i10x5");
-#endif
-#if CONFIG_BALLISTICS && CONFIG_BALLISTICS_SIM
-	for (size_t i = 0; i < sizeof ball_tall_flows / sizeof ball_tall_flows[0]; i++)
-		run_flow(&ball_tall_flows[i], sim_geom_find("240x320i10x5"), SIM_MAP_K, "K 240x320i10x5");
 #endif
 #if CONFIG_HOME_PANEL
 	for (size_t i = 0; i < sizeof home_panel_flows / sizeof home_panel_flows[0]; i++) {

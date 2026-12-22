@@ -131,9 +131,9 @@ row, while the GPS is on. They need a screen with the room for them (240 x 320).
 
 Firmware built with the weather input shows the weather above those rows, with the GPS on or off: a weather meter's
 reading while the meter sends one on the programming cable (the Kestrel bridge, for example), else the nearest APRS
-weather station within 30 km the radio has heard in the last 30 minutes. Which ones it takes is set on the calculator's
-Weather page ([Ballistics](25-ballistics.md)), and the **Weather** page (Tools, or the main menu's 4) shows the whole
-reading:
+weather station within 30 km the radio has heard in the last 30 minutes. The **Weather** page (Tools, or the main
+menu's 4) shows the whole reading, and its last two rows set which ones the radio takes: **Cable weather** and **APRS
+weather** ([APRS: Weather](13-aprs.md#weather)):
 
 <img src="../ux/screens/240x320i10x5/home_info_weather.png" width="220" alt="Home with the temperature, humidity and pressure over the GPS rows">
 

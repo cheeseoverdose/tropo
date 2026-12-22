@@ -1,9 +1,10 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 The Tramper Nav Basic Authors -->
+<!-- Copyright (c) 2026 The Tropo Authors -->
 
 # Packet radio
 
-With a Raspberry Pi on the programming cable (the Tramper Pi kit), the radio does 1200 baud packet radio on the FM
+With a Raspberry Pi on the programming cable (the Tropo Pi kit), the radio does 1200 baud packet radio on the FM
 channel it is on. The Pi runs the packet side, and you use it from your phone: APRS messages with your phone's
 keyboard, a terminal to connect to a BBS, a node or another station, a mailbox where others can leave you messages,
 and a list of the stations heard. The radio is the Pi's modem: it passes on every packet it hears and sends the Pi's

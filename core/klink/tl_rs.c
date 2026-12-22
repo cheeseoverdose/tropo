@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The Kerchunk Deck Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 //
 // Reed-Solomon codec, written from the textbook algorithms: syndromes, Berlekamp-Massey started from the erasure
 // locator, Chien search and Forney's formula. Tables are built on first use (no static RAM cost until then).

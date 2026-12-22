@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // The list screens and the screen table (information-architecture.md 4, 6, 8): the Hub with its six destinations,
 // actions on a station, Contacts, Messages, Recent, Channels, Tools, Settings grouped by intent, the talk target
 // picker, information pages and the one confirmation (factory reset, P7).
@@ -73,17 +74,6 @@ extern const ui_scr_def_t ui_satellite_passes_screen;	// ui_satellite.c
 #endif
 #if CONFIG_DUAL_WATCH
 extern const ui_scr_def_t ui_dual_screen, ui_dual_pick_screen, ui_dual_zone_screen;	// ui_dual.c
-#if CONFIG_BALLISTICS
-extern const ui_scr_def_t ui_ball_screen, ui_ball_rifle_screen, ui_ball_weather_screen, ui_ball_wind_screen,
-	ui_ball_scope_screen, ui_ball_pick_screen, ui_ball_dopeset_screen, ui_ball_dope_screen,
-	ui_ball_cori_screen;	// ui_ballistics.c
-#if CONFIG_BALL_PROFILES
-extern const ui_scr_def_t ui_ball_book_screen, ui_ball_entry_screen, ui_ball_ask_screen;	// ui_ballistics.c
-#endif
-#if CONFIG_BALLISTICS_SIM
-extern const ui_scr_def_t ui_scope_screen, ui_scope_menu_screen;	// ui_scope.c, ui_ballistics.c
-#endif
-#endif
 #endif
 #if CONFIG_SSTV
 extern const ui_scr_def_t ui_sstv_screen, ui_sstv_send_screen;	// ui_sstv.c
@@ -104,12 +94,11 @@ void item_num_set(ui_item_t *it, uint16_t n)
 
 // ======================= Hub =======================
 
-// Ballistics (with CONFIG_BALLISTICS) after Settings: the hunter's calculator on the main menu, not under Tools. Then
-// Navigation (with CONFIG_NAVIGATE): the pages a tramper opens most, one key from the menu; Tools keeps its row for
-// them too. Each has its number in every build. Row 4 is Zones; a build without the Zones list (CONFIG_ZONE_LIST=n)
-// has Weather there (CONFIG_WEATHER; then not under Tools), else no row 4
+// Navigation (with CONFIG_NAVIGATE) after Settings: the pages opened most outdoors, one key from the menu; Tools keeps
+// its row for them too. Each has its number in every build. Row 4 is Zones; a build without the Zones list
+// (CONFIG_ZONE_LIST=n) has Weather there (CONFIG_WEATHER; then not under Tools), else no row 4
 enum { HUB_LAST_CALLER, HUB_CONTACTS, HUB_MESSAGES, HUB_RECENT, HUB_ZONES, HUB_CHANNELS, HUB_TOOLS, HUB_SETTINGS,
-	HUB_BALLISTICS, HUB_NAVIGATION };
+	HUB_NAVIGATION };
 #define HUB_ROW4	(CONFIG_ZONE_LIST || CONFIG_WEATHER)	// row 4 is there: Zones, or Weather
 #define HUB_WEATHER	(!CONFIG_ZONE_LIST && CONFIG_WEATHER)	// Weather is row 4
 #if CONFIG_ZONE_LIST
@@ -123,11 +112,6 @@ enum { HUB_LAST_CALLER, HUB_CONTACTS, HUB_MESSAGES, HUB_RECENT, HUB_ZONES, HUB_C
 #define HUB_ROW4_SCR	SCR_TOOLS	// never opened: without the Zones list or Weather there is no row 4
 #endif
 #endif
-#if CONFIG_BALLISTICS
-#define HUB_BALL_SCR	SCR_BALL
-#else
-#define HUB_BALL_SCR	SCR_TOOLS	// never opened: without Ballistics there is no row 8 (hub_entry)
-#endif
 
 static bool hub_has_last(void)
 {
@@ -136,8 +120,7 @@ static bool hub_has_last(void)
 
 static uint16_t hub_count(void)
 {
-	return (uint16_t)((hub_has_last() ? 8 : 7) - (HUB_ROW4 ? 0 : 1) + (CONFIG_BALLISTICS ? 1 : 0) +
-			  (CONFIG_NAVIGATE ? 1 : 0));
+	return (uint16_t)((hub_has_last() ? 8 : 7) - (HUB_ROW4 ? 0 : 1) + (CONFIG_NAVIGATE ? 1 : 0));
 }
 
 static uint8_t hub_entry(uint16_t i)
@@ -145,7 +128,7 @@ static uint8_t hub_entry(uint16_t i)
 	uint8_t e = (uint8_t)(hub_has_last() ? i : i + 1u);
 	if (!HUB_ROW4 && e >= HUB_ZONES)
 		e++;			// no row 4
-	return !CONFIG_BALLISTICS && e >= HUB_BALLISTICS ? (uint8_t)(e + 1u) : e;	// without Ballistics: no row 8
+	return e;
 }
 
 static void hub_item(uint16_t i, ui_item_t *it)
@@ -153,7 +136,7 @@ static void hub_item(uint16_t i, ui_item_t *it)
 	static const tr_id_t names[] = { TRN(HUB_ROW_LAST_CALLER, "Last caller"), TRN(TITLE_CONTACTS, "Contacts"),
 		TRN(TITLE_MESSAGES, "Messages"), TRN(TITLE_RECENT, "Recent"), HUB_ROW4_NAME,
 		TRN(TITLE_CHANNELS, "Channels"), TRN(TITLE_TOOLS, "Tools"), TRN(TITLE_SETTINGS, "Settings"),
-		TRX(HUB_ROW_BALLISTICS, "Ballistics"), TRN(NAV_TITLE_NAVIGATION, "Navigation") };
+		TRN(NAV_TITLE_NAVIGATION, "Navigation") };
 	uint8_t e = hub_entry(i);
 	str_copy(it->label, sizeof it->label, tr(names[e]));
 	item_num(it, e);
@@ -176,7 +159,7 @@ static void hub_item(uint16_t i, ui_item_t *it)
 static void hub_select(uint16_t i, bool hold)
 {
 	static const uint8_t scr[] = { SCR_RECENT, SCR_CONTACTS, SCR_MESSAGES, SCR_RECENT, HUB_ROW4_SCR, SCR_CHANNELS,
-				       SCR_TOOLS, SCR_SETTINGS, HUB_BALL_SCR };
+				       SCR_TOOLS, SCR_SETTINGS };
 	(void)hold;
 	uint8_t e = hub_entry(i);
 	if (e == HUB_LAST_CALLER) {
@@ -206,8 +189,6 @@ static void hub_select(uint16_t i, bool hold)
 static const ui_scr_def_t hub_screen = {
 	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD,
 #if CONFIG_NAVIGATE
-	.hint = TRX(HUB_HINT_1_9_OPEN_BACK, "1-9 open  Back"),
-#elif CONFIG_BALLISTICS
 	.hint = TRX(HUB_HINT_1_8_OPEN_BACK, "1-8 open  Back"),
 #else
 	.hint = TRN(HINT_1_7_OPEN_BACK, "1-7 open  Back"),
@@ -2299,8 +2280,8 @@ void ui_menus_satellite_text(char *target, uint8_t line, void (*done)(void))
 #if CONFIG_APRS_AFSK
 static void ui_text_open_to(char *target, uint8_t max) { text_open(target, max, SCR_APRS_TO); }
 #endif
-#if (CONFIG_NAVIGATE || CONFIG_BALL_PROFILES) && CONFIG_CHANNEL_EDIT
-// A waypoint's name (ui_navigate.c), a saved ballistics profile's (ui_ballistics.c): the name editor, then done
+#if CONFIG_NAVIGATE && CONFIG_CHANNEL_EDIT
+// A waypoint's name (ui_navigate.c): the name editor, then done
 void ui_menus_name_text(char *target, uint8_t max, void (*done)(void))
 {
 	text_open(target, max, SCR_TEXT);
@@ -5604,11 +5585,11 @@ static uint16_t about_first;	// first line shown
 static uint16_t about_max;	// the largest first line (from the last draw)
 
 // The text's bytes: the two lists make generated, this build's font lines, and 296 for the rest (the version lines,
-// the labels, and 35 for a translation's longer ones), 112 for this fork's lines (its name, "Based on", its copyright
-// and its address). A fixed size cut the last lines off where the lists are long.
+// the labels, and 35 for a translation's longer ones), 144 for this fork's lines (its name, "Based on", its copyright
+// lines, the fork's it grew from too, and its address). A fixed size cut the last lines off where the lists are long.
 // The support info: the source and image lines and six hardware lines of a label and up to 30 characters
 // (a board with more loses the last license lines, not the support info)
-#define ABOUT_TEXT_MAX (296u + 112u + RFOUNDRY_ABOUT_LIST_BYTES + (CONFIG_FONT_AA ? 32u : 0u) + (CONFIG_LANG_ZH ? 48u : 0u) + \
+#define ABOUT_TEXT_MAX (296u + 144u + RFOUNDRY_ABOUT_LIST_BYTES + (CONFIG_FONT_AA ? 32u : 0u) + (CONFIG_LANG_ZH ? 48u : 0u) + \
 	(CONFIG_SUPPORT_INFO ? 352u : 0u))
 
 #if CONFIG_SUPPORT_INFO
@@ -5666,10 +5647,10 @@ static const char *about_text(void)
 	// every line "Label: value" (ui_draw_text_page shows labels dim), each on its own line: "RadioFoundry v26.11" was
 	// wider than the display and the release wrapped without its label. A release: its name, then the commit it was
 	// built from; any other build: the commit alone
-	// This firmware is Tramper Nav Basic, based on RadioFoundry (FORKING.md): its own name here, so its users' reports
-	// reach its maintainers, and RadioFoundry's credit and notice below
+	// This firmware is Tropo, which grew from Tramper Nav Basic, based on RadioFoundry (FORKING.md): its own name
+	// here, so its users' reports reach its maintainers, and RadioFoundry's credit and both notices below
 	sb_str(&b, TR(ABOUT_BODY_FIRMWARE, "Firmware: "));
-	sb_str(&b, "Tramper Nav Basic\n");
+	sb_str(&b, "Tropo\n");
 	sb_str(&b, TR(ABOUT_BODY_BASED_ON, "Based on: "));
 	sb_str(&b, "RadioFoundry\n");
 	if (RFOUNDRY_RELEASE[0] != '\0') {
@@ -5694,7 +5675,8 @@ static const char *about_text(void)
 	about_support(&b);
 #endif
 	sb_str(&b, TR(ABOUT_BODY_LICENSE, "License: "));
-	sb_str(&b, "MIT, (c) 2026 The RadioFoundry Authors\n(c) 2026 The Tramper Nav Basic Authors\n");
+	sb_str(&b, "MIT, (c) 2026 The RadioFoundry Authors\n(c) 2026 The Tramper Nav Basic Authors\n"
+		   "(c) 2026 The Tropo Authors\n");
 	// The authors (the copyright line above) are everyone who has contributed: too many to list here, so the page
 	// names the maintainers (AUTHORS) and says where the contributors are listed. One maintainer per line, in AUTHORS
 	// order: a comma-joined list wraps mid-name on every display
@@ -6012,7 +5994,7 @@ static const ui_scr_def_t bl_test_screen = {
 #endif
 
 // ======================= Roaming (Tools > Roaming, docs/spec/dmr-roaming.md 6.2) =======================
-// Tramper Nav Basic: only in a build with roaming (CONFIG_DMR_ROAMING); without it Tools has no Roaming row
+// Tropo: only in a build with roaming (CONFIG_DMR_ROAMING); without it Tools has no Roaming row
 
 #if CONFIG_DMR_ROAMING
 enum { RM_ZONE, RM_NOW, RM_LOCK, RM_SURVEY, RM_BEACON, RM_LEN, RM_PROBE, RM_COUNT };
@@ -6525,12 +6507,12 @@ void ui_crash_tick(uint32_t now_ms)
 // Every tool keeps its number on every radio and build, so a key path (OK 6 7: Diagnostics; tests/hil/test_ui.py and the
 // user guide) is the same everywhere. A build without diagnostics skips 7, one without satellite skips 9, one without
 // the hotspot skips 3, one without the USB network adapter skips 4, and one without roaming skips 6.
-// Tramper Nav Basic: Navigation is 9 (also OK on Position, and a side key) and Satellite 0. The zone offer, shown only
+// Tropo: Navigation is 9 (also OK on Position, and a side key) and Satellite 0. The zone offer, shown only
 // while another radio's zone waits, has the 0 in a build without satellite, else no digit (its banner opens it too). A
-// build without navigation keeps the numbers above: Satellite 9, the offer 0. Ballistics (the hunter's calculator)
-// comes after them with no digit, then Weather (CONFIG_WEATHER; on the main menu instead in a build without the Zones
-// list) with none, and SSTV (CONFIG_SSTV): 3 in a build without the hotspot, else none
-enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_NAVIGATE, T_SATELLITE, T_BALLISTICS,
+// build without navigation keeps the numbers above: Satellite 9, the offer 0. Weather (CONFIG_WEATHER; on the main
+// menu instead in a build without the Zones list) comes after them with no digit, and SSTV (CONFIG_SSTV): 3 in a
+// build without the hotspot, else none
+enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_NAVIGATE, T_SATELLITE,
 	T_WEATHER, T_SSTV, T_ZONE_OFFER, T_COUNT };
 
 // A tool's number on the keypad (10: 0; 0: none)
@@ -6540,7 +6522,6 @@ static uint16_t tool_number(uint16_t i)
 	case T_NAVIGATE: return 9u;
 	case T_SATELLITE: return CONFIG_NAVIGATE ? 10u : 9u;
 	case T_ZONE_OFFER: return CONFIG_NAVIGATE && CONFIG_SATELLITE_TLE ? 0u : 10u;
-	case T_BALLISTICS: return 0u;
 	case T_WEATHER: return 0u;
 	case T_SSTV: return CONFIG_HOTSPOT ? 0u : 3u;	// the hotspot's 3 where it isn't built
 	default: return (uint16_t)(i + 1u);
@@ -6555,7 +6536,7 @@ static bool tool_shown(uint16_t i)
 		return offer_waiting();	// only while another radio's zone waits
 #endif
 	return (i != T_DIAG || CONFIG_DIAG) && i != T_ZONE_OFFER && (i != T_SATELLITE || CONFIG_SATELLITE_TLE) &&
-	       (i != T_NAVIGATE || CONFIG_NAVIGATE) && i != T_BALLISTICS &&	// Ballistics is on the main menu
+	       (i != T_NAVIGATE || CONFIG_NAVIGATE) &&
 	       (i != T_WEATHER || (CONFIG_WEATHER && !HUB_WEATHER)) && (i != T_SSTV || CONFIG_SSTV) &&
 	       (i != T_HOTSPOT || CONFIG_HOTSPOT) && (i != T_ROAM || CONFIG_DMR_ROAMING) &&
 	       (i != T_USB_NET || USB_NET_UI);
@@ -6618,7 +6599,7 @@ static void tools_item(uint16_t row, ui_item_t *it)
 					 TRN(TOOLS_ROW_USB_NETWORK, "USB network"), TRN(TOOLS_ROW_SFR, "Single-freq repeater"),
 					 TRN(TITLE_ROAMING, "Roaming"), TRN(TITLE_DIAGNOSTICS, "Diagnostics"), TRX(WORD_APRS, "APRS"),
 					 TRN(NAV_TITLE_NAVIGATION, "Navigation"), TRN(SATELLITE_2, "Satellite"),
-					 TRX(TOOLS_ROW_BALLISTICS, "Ballistics"), TRN(TOOLS_ROW_WEATHER, "Weather"),
+					 TRN(TOOLS_ROW_WEATHER, "Weather"),
 					 TRX(TOOLS_ROW_SSTV, "SSTV"), TRN(TOOLS_ROW_SHARES_RECEIVED, "Zones/Chs Received") };
 	uint16_t i = tools_row(row);
 	if (i >= T_COUNT)
@@ -6711,9 +6692,6 @@ static void tools_select(uint16_t row, bool hold)
 	case T_SATELLITE: ui_push(SCR_SATELLITE_PASSES, 0); break;
 #if CONFIG_NAVIGATE
 	case T_NAVIGATE: ui_push(SCR_NAV, 0); break;
-#endif
-#if CONFIG_BALLISTICS
-	case T_BALLISTICS: ui_push(SCR_BALL, 0); break;
 #endif
 #if CONFIG_SSTV
 	case T_SSTV: ui_push(SCR_SSTV, 0); break;
@@ -8536,20 +8514,6 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 #if CONFIG_DUAL_WATCH
 	[SCR_DUAL] = &ui_dual_screen, [SCR_DUAL_PICK] = &ui_dual_pick_screen,
 	[SCR_DUAL_ZONE] = &ui_dual_zone_screen,
-#endif
-#if CONFIG_BALLISTICS
-	[SCR_BALL] = &ui_ball_screen, [SCR_BALL_RIFLE] = &ui_ball_rifle_screen,
-	[SCR_BALL_WEATHER] = &ui_ball_weather_screen, [SCR_BALL_WIND] = &ui_ball_wind_screen,
-	[SCR_BALL_SCOPE] = &ui_ball_scope_screen, [SCR_BALL_PICK] = &ui_ball_pick_screen,
-	[SCR_BALL_DOPESET] = &ui_ball_dopeset_screen, [SCR_BALL_DOPE] = &ui_ball_dope_screen,
-#if CONFIG_BALLISTICS_SIM
-	[SCR_SCOPE] = &ui_scope_screen, [SCR_SCOPE_MENU] = &ui_scope_menu_screen,
-#endif
-	[SCR_BALL_CORI] = &ui_ball_cori_screen,
-#if CONFIG_BALL_PROFILES
-	[SCR_BALL_BOOK] = &ui_ball_book_screen, [SCR_BALL_ENTRY] = &ui_ball_entry_screen,
-	[SCR_BALL_ASK] = &ui_ball_ask_screen,
-#endif
 #endif
 #if CONFIG_SSTV
 	[SCR_SSTV] = &ui_sstv_screen, [SCR_SSTV_SEND] = &ui_sstv_send_screen,

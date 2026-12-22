@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The Kerchunk Deck Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
-// The Kerchunk link's shared level (core/klink, docs/spec/kerchunk-link.md): Reed-Solomon, the speed header and the
+// Copyright (c) 2026 The Tropo Authors
+// The Tropo link's shared level (core/klink, docs/spec/tropo-link.md): Reed-Solomon, the speed header and the
 // blocks, then APRS frames both ways through radio models.
 //  In: a radio with an FSK chip sends a burst (Gaussian FSK, BT 0.5, +-4 kHz, a frequency offset) into an FM
 //    receiver's audio (optional de-emphasis, 300 Hz - 3 kHz, hum at 350 Hz, noise), 8 kHz PCM into klink's receive.

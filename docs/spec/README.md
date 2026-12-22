@@ -17,8 +17,10 @@ Past bugs, by subsystem: [gotchas.md](gotchas.md). Contributors read [docs/dev](
 | [airband-and-broadcast.md](airband-and-broadcast.md) | Air band AM receive and broadcast FM receive, chosen by the frequency |
 | [aprs.md](aprs.md) | APRS on FM and over DMR |
 | [position.md](position.md) | The radio's position: sources, settings, who reads it |
-| [weather.md](weather.md) | A weather instrument on the host port: the reading, the calculator's weather, the weather in APRS beacons |
+| [weather.md](weather.md) | A weather instrument on the host port and APRS weather stations: the reading, the Weather screen, the weather in APRS beacons and as a weather station |
 | [host-voice.md](host-voice.md) | A computer's recording sent on the FM channel, with a Morse ID after it |
+| [tropo-link.md](tropo-link.md) | APRS on the Tropo link: a 70 cm channel shared with radios of other speeds, through the FM audio path |
+| [link-data.md](link-data.md) | The Tropo link's data mode: messages and files for a computer on the cable, the speed each radio gets, the acknowledgement |
 | [satellite.md](satellite.md) | PC-managed orbital data, satellite passes and Doppler frequency compensation |
 | [ui.md](ui.md) | The user interface as built: screens, keys, the drawing layer ([docs/ux](../ux/) has the design) |
 

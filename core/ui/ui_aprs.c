@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // Tools > APRS (docs/spec/aprs.md 10): what APRS is doing (callsign, frequency, position, next beacon, or why nothing
 // can be sent) and the everyday choices, one row each: send now, automatic beacons, the frequency (region), the RF
 // power (as the channel, or a level of its own), the digipeater path (the hops), our SSID, the interval, SmartBeaconing, the
 // way out (radio / DMR / both), KISS on the host port, the stations heard (receive builds), and Send weather
-// (CONFIG_WEATHER: off, in the beacon's comment, or a weather station's reports too), and the Kerchunk link
-// (CONFIG_KERCHUNK_LINK, docs/spec/kerchunk-link.md: with it on, the Frequency row is the link's channel). Where the position
+// (CONFIG_WEATHER: off, in the beacon's comment, or a weather station's reports too), and the Tropo link
+// (CONFIG_TROPO_LINK, docs/spec/tropo-link.md: with it on, the Frequency row is the link's channel). Where the position
 // comes from is the position service's (Settings > Location, ui_position.c). Stepping the frequency onto Custom
 // opens a frequency entry on that row. The rest (symbol, comment, digital
 // destination, iGate, digipeater) is set with qdmr, the debug link or tools/rfoundry_debug.py (aprs.md 11).
@@ -67,7 +68,7 @@ static const uint8_t rows[] = {
 #if CONFIG_WEATHER && CONFIG_APRS_AFSK
 	AP_WX,		// after Mute, the same way
 #endif
-#if CONFIG_KERCHUNK_LINK
+#if CONFIG_TROPO_LINK
 	AP_LINK,	// after Send weather, the same way
 #endif
 #if CONFIG_APRS_AFSK
@@ -105,7 +106,7 @@ static bool rf_send(void)
 	return board.afsk != NULL && board.afsk->tx_start != NULL;
 }
 
-// The Kerchunk link's bursts go as PCM on the tones' path
+// The Tropo link's bursts go as PCM on the tones' path
 static bool link_send(void)
 {
 	return rf_send() && board.afsk->tx_pcm_start != NULL;
@@ -197,7 +198,7 @@ static void freq_done(void)
 			return;		// the toast says why; still typing
 		}
 		if (c.link) {
-			c.link_hz = hz;	// the Kerchunk link's channel
+			c.link_hz = hz;	// the Tropo link's channel
 		} else {
 			c.freq_hz = hz;
 		}
@@ -269,7 +270,7 @@ static void aprs_item(uint16_t i, ui_item_t *it)
 		TRN(APRS_LABEL_SMARTBEACONING, "SmartBeaconing"), TRN(APRS_LABEL_SEND_VIA, "Send via"),
 		TRN(APRS_LABEL_KISS_ON_USB, "KISS on USB"), TRN(APRS_ROW_STATIONS_HEARD, "Stations heard"),
 		TRN(APRS_LABEL_MUTE, "Mute APRS audio"), TRN(APRS_LABEL_SEND_WEATHER, "Send weather"),
-		TRX(APRS_LABEL_KERCHUNK_LINK, "Kerchunk link") };
+		TRX(APRS_LABEL_TROPO_LINK, "Tropo link") };
 	aprs_view_t v;
 	aprs_cfg_t c;
 	bool built = ui_svc_aprs_view(&v);

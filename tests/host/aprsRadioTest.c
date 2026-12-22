@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // APRS through the radio core (docs/spec/aprs.md 6, 7, 9): the engine (core/aprs/aprs.c) and radio_sm.c's APRS block
 // in an FM-only build, against a fake board with an AFSK transmitter whose tones are decoded back to AX.25 frames.
 // Defaults (nothing sent), the amateur and callsign rules, beacon triggers and the hard minimum, CSMA on a busy
@@ -53,6 +54,7 @@ static struct {
 	subtone_t tx_sub;	// the subtone the last key-up sent
 	uint8_t noise_on_aprs;	// noise reading on 144.390 (low = a carrier)
 	uint8_t noise_on_ch;	// ... and on CH_HZ (0: none there, 120)
+	uint8_t noise_else;	// ... and anywhere else (0: none there, 120): a carrier on the link's channel
 	// AFSK
 	uint8_t tones[600];
 	uint16_t nbits;
@@ -112,7 +114,8 @@ static void r_tx_off(void)
 }
 static void r_status(radio_status_t *st)
 {
-	st->noise = hw.rx_hz == APRS_HZ ? hw.noise_on_aprs : hw.rx_hz == CH_HZ && hw.noise_on_ch != 0 ? hw.noise_on_ch : 120;
+	st->noise = hw.rx_hz == APRS_HZ ? hw.noise_on_aprs : hw.rx_hz == CH_HZ && hw.noise_on_ch != 0 ? hw.noise_on_ch :
+		    hw.noise_else != 0 ? hw.noise_else : 120;
 	st->rssi_dbm = st->noise < 64 ? -80 : -120;	// a signal reads above the floor (a voice peak's noise doesn't drop it)
 	st->carrier = false;
 	st->tone_ok = true;
@@ -4615,8 +4618,8 @@ static void test_pkt_dl(void)
 #endif
 
 
-#if CONFIG_KERCHUNK_LINK
-// APRS on the Kerchunk link (docs/spec/kerchunk-link.md): the setting, APRS's frames as the link's bursts through the
+#if CONFIG_TROPO_LINK
+// APRS on the Tropo link (docs/spec/tropo-link.md): the setting, APRS's frames as the link's bursts through the
 // board's PCM path on the link's channel, received on it by the link's modem, the modem's memory from the heap given
 // back. What goes out is decoded as a radio with an FSK chip would; what comes in is such a radio's burst
 #include <stdlib.h>
@@ -4892,7 +4895,7 @@ static void test_klink_rx(void)
 	link_on(LINK_HZ);
 	run(200);
 	CHECK(aprs_rx_listening() && klink_rx_running() && heap_allocs == 1 && k_rx_starts == 1);
-	// A message to us and a position, each a burst from a Kerchunk Deck
+	// A message to us and a position, each a burst from a Tropo Deck
 	k_burst_in("ZL0TDK-7>APZTDK::Q1TST-7  :Tea on at the hut{12");
 	for (int i = 0; i < 400 && kin_pos < kin_n; i++) {
 		run(RADIO_POLL_MS);
@@ -4922,6 +4925,281 @@ static void test_klink_rx(void)
 	aprs_set_cfg(&c, now);
 	run(200);
 	CHECK(!aprs_rx_listening() && !klink_rx_running() && heap_allocs == heap_frees);
+	fake_afsk = saved;
+}
+
+// ---- The link's data mode (docs/spec/link-data.md): a computer on the cable through the debug link's LINK ----------
+#include "debuglink/debuglink.h"
+#include "debuglink/debuglink_proto.h"
+
+// Another radio's burst as receive audio: its header, then its blocks (bad: one block's chips spoiled, -1 none)
+static void k_burst_raw(const tl_hdr_t *h, const tl_blk_t *blocks, int bad)
+{
+	static uint8_t hb[TL_HDR_LEN], blk[4][127];
+	const uint8_t *bl[4];
+	tl_hdr_encode(h, hb);
+	for (unsigned b = 0; b < h->nblk; b++) {
+		tl_blk_encode(&blocks[b], TL_L_SHARED, h->blen, blk[b]);
+		if ((int)b == bad) {
+			for (unsigned i = 20; i < 70; i++) {
+				blk[b][i] ^= 0xA5u;	// 50 bytes wrong: past the parity's reach
+			}
+		}
+		bl[b] = blk[b];
+	}
+	static tl_smod_tx_t tx;
+	tl_smod_tx_cfg_t cfg = { .amp = 6000, .deemph = false, .invert = false, .leadin = TL_HDR_PREAMBLE };
+	CHECK(tl_smod_tx_begin(&tx, &cfg, hb, bl, h->nblk, h->blen));
+	kin_n = 800;	// 100 ms of silence first
+	memset(kin, 0, sizeof kin);
+	kin_n += tl_smod_tx_read(&tx, kin + kin_n, sizeof kin / sizeof kin[0] - kin_n - 2400);
+	kin_n += 2400;	// and 300 ms after it: the acknowledgement's time
+	kin_pos = 0;
+}
+
+static uint8_t file_bytes[400];
+// A message of total bytes as a burst's blocks from offset on, blen bytes each on the air
+static uint8_t k_blocks(tl_blk_t *out, uint8_t msg, uint8_t ptype, uint32_t offset, uint32_t total, uint8_t blen,
+			uint8_t burst)
+{
+	uint32_t cap = tl_blk_cap(TL_L_SHARED, blen);
+	uint8_t n = 0;
+	for (; n < 4 && offset < total; n++) {
+		uint32_t dl = total - offset < cap ? total - offset : cap;
+		out[n] = (tl_blk_t){ n, (uint8_t)(burst & 15u), msg, ptype, 0, offset, total, file_bytes + offset, (uint16_t)dl };
+		offset += dl;
+	}
+	return n;
+}
+
+static uint8_t lk_out[DL_REPLY_MAX];
+static size_t lk(const uint8_t *req, uint16_t len)
+{
+	return debuglink_cmd_link(req, len, lk_out, sizeof lk_out);
+}
+static uint8_t lk_poll(uint8_t ask)
+{
+	uint8_t req[2] = { DL_LINK_OP_POLL, ask };
+	size_t k = lk(req, 2);
+	CHECK(k >= 45u && lk_out[0] == DL_ST_OK && lk_out[1] == DL_LINK_VERSION);
+	return lk_out[2];
+}
+// The records waiting, read: their bytes in lk_out from 2, their number
+static uint8_t lk_read(size_t *n)
+{
+	uint8_t req[1] = { DL_LINK_OP_READ };
+	size_t k = lk(req, 1);
+	CHECK(k >= 2u && lk_out[0] == DL_ST_OK);
+	*n = k - 2u;
+	return lk_out[1];
+}
+// Runs until the receive path has taken the audio
+static void k_play(void)
+{
+	for (int i = 0; i < 2000 && kin_pos < kin_n; i++) {
+		run(RADIO_POLL_MS);
+	}
+}
+
+// The replies and requests here are also the Pi's test vectors (Tropo Pi's tests/test_tlink_firmware.py holds this
+// test's POLL, READ and acknowledgement replies byte for byte, and makes the same PUT and SEND requests): when the
+// command's format changes, take them again from here
+static void test_klink_data(void)
+{
+	hal_afsk_t saved = fake_afsk;
+	fake_afsk = (hal_afsk_t){ .tx_start = a_tx_start, .tx_pcm_start = k_tx_pcm_start, .tx_busy = k_tx_busy,
+				  .tx_stop = k_tx_stop, .rx_rate_hz = 8000, .rx_start = k_rx_start, .rx_read = k_rx_read,
+				  .rx_stop = k_rx_stop };
+	memset(&ktx, 0, sizeof ktx);
+	kin_n = kin_pos = 0;
+	k_rx_starts = k_rx_stops = 0;
+	reset();
+	heap_allocs = heap_frees = 0;
+	for (unsigned i = 0; i < sizeof file_bytes; i++) {
+		file_bytes[i] = (uint8_t)(i * 7u + 3u);
+	}
+	chan.rx_hz = chan.tx_hz = LINK_HZ;	// the radio on the link's channel; APRS's own link switch stays off
+	settings_init();
+	radio_sm_init(&sm, now);
+	strcpy(cp_name, "Q1TST");
+	aprs_ax25_identity();
+	run(200);
+	CHECK(!aprs_rx_listening());
+	// Off until asked for; a status ask alone starts nothing
+	CHECK((lk_poll(APRS_LINK_ASK_STATUS) & DL_LINK_ON) == 0);
+	CHECK(!klink_data_on());
+	uint8_t bad_req[3] = { DL_LINK_OP_POLL, 3, 0 };
+	CHECK(lk(bad_req, 2) == 1 && lk_out[0] == DL_ST_BAD_ARG);
+	CHECK(lk(bad_req, 3) == 1 && lk_out[0] == DL_ST_BAD_ARG);
+	uint8_t send0[] = { DL_LINK_OP_SEND, TL_K_DATA, 1, 0, 1, 127, 'Z', 'L', '0', 'T', 'D', 'K', '-', '7' };
+	CHECK(lk(send0, sizeof send0) == 2 && lk_out[1] == KLINK_SEND_OFF);
+	// On: the link's modem listens on its channel, though APRS isn't on the link
+	uint8_t f = lk_poll(APRS_LINK_ASK_ON);
+	CHECK((f & DL_LINK_ON) != 0 && lk_out[11] == KLINK_DATA_BLOCKS && lk_out[12] == KLINK_DATA_CAP &&
+	      lk_out[41] == TL_L_SHARED && lk_out[44] == 7 && memcmp(&lk_out[45], "Q1TST-7", 7) == 0);
+	run(200);
+	f = lk_poll(APRS_LINK_ASK_STATUS);
+	CHECK((f & DL_LINK_RX) != 0 && (f & DL_LINK_ON_CHANNEL) != 0 && aprs_rx_listening() && klink_rx_running());
+	CHECK(klink_data_on());		// what the screen's DATA word asks
+
+	// A file's first three blocks from a faster radio, to us: taken, and acknowledged at once though the squelch is
+	// still open on its carrier
+	tl_blk_t bl[4];
+	tl_hdr_t h = { .kind = TL_K_DATA, .level = TL_L_SHARED, .top = TL_L_FSK15K, .blen = 127, .burst = 5 };
+	strcpy(h.src, "ZL0TDK-7");
+	strcpy(h.dst, "Q1TST-7");
+	h.nblk = k_blocks(bl, 9, TL_PT_FILE, 0, 250, 127, 5);
+	CHECK(h.nblk == 3);
+	k_burst_raw(&h, bl, -1);
+	hw.noise_else = 30;	// its carrier, still there as the burst ends: no wait for a clear channel, no slots
+	k_play();
+	CHECK(wait_pcm(1, 100));
+	hw.noise_else = 0;
+	wait_idle();
+	k_hear_sent();
+	CHECK(kh.headers == 1 && kh.h.kind == TL_K_ACK && strcmp(kh.h.src, "Q1TST-7") == 0 &&
+	      strcmp(kh.h.dst, "ZL0TDK-7") == 0 && kh.h.burst == 5 && kh.h.bitmap == 0x7 && kh.h.level == TL_L_SHARED &&
+	      kh.h.top == TL_L_SHARED);
+	// ... its lead-in the acknowledgement's own 200 ms, then the header alone
+	CHECK(ktx.n == (KLINK_ACK_LEADIN_MS * 2u + 32u + 16u * TL_HDR_LEN) * 4u + 40u);
+	// The computer reads the header and the blocks
+	size_t n;
+	CHECK(lk_read(&n) == 4 && n == 32u + 3u * 14u + 250u);
+	const uint8_t *r = &lk_out[2];
+	CHECK(r[0] == KLINK_REC_HEADER && r[1] == 30 && r[2] == TL_K_DATA && r[3] == TL_L_SHARED && r[4] == TL_L_FSK15K &&
+	      r[5] == 3 && r[6] == 127 && r[7] == 5 && strcmp((const char *)&r[12], "ZL0TDK-7") == 0 &&
+	      strcmp((const char *)&r[22], "Q1TST-7") == 0);
+	r += 32;
+	CHECK(r[0] == KLINK_REC_BLOCK && r[1] == 112 && r[2] == 0 && r[4] == 9 && r[5] == TL_PT_FILE && r[7] == 0 &&
+	      r[10] == 250 && r[13] == 100 && memcmp(&r[14], file_bytes, 100) == 0);
+	r += 114;
+	CHECK(r[2] == 1 && r[7] == 100 && r[13] == 100 && memcmp(&r[14], file_bytes + 100, 100) == 0);
+	r += 114;
+	CHECK(r[2] == 2 && r[7] == 200 && r[13] == 50 && memcmp(&r[14], file_bytes + 200, 50) == 0);
+	CHECK(lk_read(&n) == 0 && n == 0);
+	f = lk_poll(APRS_LINK_ASK_STATUS);
+	CHECK((f & (DL_LINK_ACK_DUE | DL_LINK_QUEUED)) == 0 && lk_out[29] == 1 && lk_out[33] == 1 && lk_out[37] == 0);
+	// asked the moment our acknowledgement ended, before the receive path is back: still on the link's channel
+	CHECK((f & DL_LINK_ON) != 0 && (f & DL_LINK_ON_CHANNEL) != 0);
+	run(300);
+	CHECK(klink_rx_running());	// listening again after the acknowledgement
+
+	// A block lost: the acknowledgement comes when the burst's time is up, without it
+	h.burst = 6;
+	h.nblk = k_blocks(bl, 10, TL_PT_FILE, 0, 250, 127, 6);
+	k_burst_raw(&h, bl, 1);
+	k_play();
+	CHECK(wait_pcm(2, 300));
+	wait_idle();
+	k_hear_sent();
+	CHECK(kh.headers == 1 && kh.h.kind == TL_K_ACK && kh.h.burst == 6 && kh.h.bitmap == 0x5);
+	CHECK(lk_read(&n) == 3 && n == 32u + 114u + 64u);
+
+	// A burst to another station: its header is handed over, nothing is taken or acknowledged
+	strcpy(h.dst, "ZL0OTH-9");
+	h.burst = 7;
+	k_burst_raw(&h, bl, -1);
+	k_play();
+	run(600);
+	CHECK(ktx.starts == 2);
+	CHECK(lk_read(&n) == 1 && n == 32u && lk_out[2] == KLINK_REC_HEADER &&
+	      strcmp((const char *)&lk_out[24], "ZL0OTH-9") == 0);
+	// Text to everyone (a UI burst that is no APRS frame): handed over, not acknowledged
+	h.kind = TL_K_UI;
+	strcpy(h.dst, TL_CALL_ALL);
+	h.burst = 8;
+	h.blen = 60;
+	h.nblk = k_blocks(bl, 11, TL_PT_TEXT, 0, 20, 60, 8);
+	k_burst_raw(&h, bl, -1);
+	k_play();
+	run(600);
+	CHECK(ktx.starts == 2 && inbox_count() == 0);
+	CHECK(lk_read(&n) == 2 && n == 32u + 14u + 20u && lk_out[2 + 32 + 5] == TL_PT_TEXT);
+
+	// The computer's own burst: two blocks of a 150-byte file to the other radio, as any frame of ours goes
+	uint8_t put[64];
+	for (unsigned b = 0; b < 2; b++) {
+		uint8_t slot[KLINK_DATA_SLOT];
+		uint32_t off = b * 100u, dl = b == 0 ? 100u : 50u;
+		memset(slot, 0, sizeof slot);
+		slot[0] = (uint8_t)b;
+		slot[1] = 33;
+		slot[2] = TL_PT_FILE;
+		slot[3] = (uint8_t)off;
+		slot[6] = 150;
+		slot[9] = (uint8_t)dl;
+		memcpy(&slot[KLINK_SLOT_HEAD], file_bytes + off, dl);
+		for (unsigned at = 0; at < KLINK_SLOT_HEAD + dl; at += 60) {
+			unsigned k = KLINK_SLOT_HEAD + dl - at < 60 ? KLINK_SLOT_HEAD + dl - at : 60;
+			uint16_t where = (uint16_t)(b * KLINK_DATA_SLOT + at);
+			put[0] = DL_LINK_OP_PUT;
+			put[1] = (uint8_t)where;
+			put[2] = (uint8_t)(where >> 8);
+			memcpy(&put[3], slot + at, k);
+			CHECK(lk(put, (uint16_t)(3 + k)) == 1 && lk_out[0] == DL_ST_OK);
+		}
+	}
+	put[1] = (uint8_t)(KLINK_DATA_BLOCKS * KLINK_DATA_SLOT - 1u);
+	put[2] = (uint8_t)((KLINK_DATA_BLOCKS * KLINK_DATA_SLOT - 1u) >> 8);
+	CHECK(lk(put, 5) == 1 && lk_out[0] == DL_ST_REFUSED);	// past the staging area
+	uint8_t snd[] = { DL_LINK_OP_SEND, TL_K_DATA, 0x21, 0, 2, 127, 'Z', 'L', '0', 'T', 'D', 'K', '-', '7' };
+	snd[4] = 3;
+	CHECK(lk(snd, sizeof snd) == 2 && lk_out[1] == KLINK_SEND_BAD);	// the third slot holds no block
+	snd[4] = 2;
+	snd[5] = 100;
+	CHECK(lk(snd, sizeof snd) == 2 && lk_out[1] == KLINK_SEND_BAD);	// 100 bytes on the air don't hold 100 of data
+	snd[5] = 127;
+	CHECK(lk(snd, sizeof snd) == 2 && lk_out[1] == KLINK_SEND_QUEUED);
+	CHECK(lk(snd, sizeof snd) == 2 && lk_out[1] == KLINK_SEND_BUSY);
+	CHECK(lk(put, 4) == 1 && lk_out[0] == DL_ST_REFUSED);	// its blocks are still wanted
+	CHECK((lk_poll(APRS_LINK_ASK_ON) & DL_LINK_QUEUED) != 0);
+	uint8_t serial = lk_out[10];
+	CHECK(wait_pcm(3, 10000));
+	wait_idle();
+	k_hear_sent();
+	CHECK(kh.headers == 1 && kh.h.kind == TL_K_DATA && strcmp(kh.h.src, "Q1TST-7") == 0 &&
+	      strcmp(kh.h.dst, "ZL0TDK-7") == 0 && kh.h.burst == 0x21 && kh.h.nblk == 2 && kh.h.blen == 127 &&
+	      kh.h.level == TL_L_SHARED && kh.h.top == TL_L_SHARED);
+	CHECK(kh.have == 150 && memcmp(kh.frame, file_bytes, 150) == 0);
+	f = lk_poll(APRS_LINK_ASK_STATUS);
+	CHECK((f & DL_LINK_QUEUED) == 0 && lk_out[9] == KLINK_LAST_SENT && lk_out[10] == (uint8_t)(serial + 1u));
+	// ... and the other radio's acknowledgement of it comes back as a header for the computer
+	tl_hdr_t ack = { .kind = TL_K_ACK, .level = TL_L_SHARED, .top = TL_L_FSK15K, .burst = 0x21, .bitmap = 0x3,
+			 .rssi = 71 };
+	strcpy(ack.src, "ZL0TDK-7");
+	strcpy(ack.dst, "Q1TST-7");
+	k_burst_raw(&ack, bl, -1);
+	k_play();
+	CHECK(lk_read(&n) == 1 && n == 32u && lk_out[4] == TL_K_ACK && lk_out[9] == 0x21 && lk_out[11] == 0x3 &&
+	      lk_out[13] == 71 && ktx.starts == 3);
+
+	// Off the link's channel nothing of the computer's goes out: it waits, and CANCEL drops it
+	chan.rx_hz = chan.tx_hz = CH_HZ;
+	req(RREQ_RELOAD, 0);
+	run(300);
+	f = lk_poll(APRS_LINK_ASK_ON);
+	CHECK((f & DL_LINK_ON_CHANNEL) == 0 && (f & DL_LINK_RX) == 0);
+	snd[2] = 0x22;
+	CHECK(lk(snd, sizeof snd) == 2 && lk_out[1] == KLINK_SEND_QUEUED);
+	run(3000);
+	CHECK(ktx.starts == 3);
+	uint8_t cancel[1] = { DL_LINK_OP_CANCEL };
+	CHECK(lk(cancel, 1) == 1 && lk_out[0] == DL_ST_OK);
+	f = lk_poll(APRS_LINK_ASK_STATUS);
+	CHECK((f & DL_LINK_QUEUED) == 0 && lk_out[9] == KLINK_LAST_FAILED && lk_out[10] == (uint8_t)(serial + 2u));
+
+	// Ended: the modem stops and every byte is back on the heap; left alone it ends by itself too
+	(void)lk_poll(APRS_LINK_ASK_OFF);
+	run(300);
+	CHECK((lk_poll(APRS_LINK_ASK_STATUS) & DL_LINK_ON) == 0 && !klink_rx_running() && heap_allocs == heap_frees);
+	CHECK(!klink_data_on());
+	(void)lk_poll(APRS_LINK_ASK_ON);
+	run(KLINK_DATA_KEEP_MS - 1000u);
+	CHECK((lk_poll(APRS_LINK_ASK_STATUS) & DL_LINK_ON) != 0);
+	CHECK(klink_data_on());
+	run(1500);
+	CHECK(!klink_data_on());	// asking alone ends nothing: the radio's own service did, when nobody kept it
+	CHECK((lk_poll(APRS_LINK_ASK_STATUS) & DL_LINK_ON) == 0 && heap_allocs == heap_frees);
 	fake_afsk = saved;
 }
 #endif
@@ -5004,10 +5282,11 @@ int main(void)
 	test_station_range();
 	test_heard_hook();
 #endif
-#if CONFIG_KERCHUNK_LINK
+#if CONFIG_TROPO_LINK
 	test_klink_cfg();
 	test_klink_beacon();
 	test_klink_rx();
+	test_klink_data();
 #endif
 #if CONFIG_PACKET
 	test_pkt_mode();

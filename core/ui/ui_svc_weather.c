@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The Tramper Nav Basic Authors
-// The weather over core/weather for the calculator, Home and Tools > Weather (ui_svc.h). Without CONFIG_WEATHER the
+// Copyright (c) 2026 The Tropo Authors
+// The weather over core/weather for Home and the Weather screen (ui_svc.h). Without CONFIG_WEATHER the
 // weak stand-in answers "none" (ui_svc_stub.c)
 #include "config.h"
 #if CONFIG_WEATHER

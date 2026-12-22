@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 The Tramper Nav Basic Authors -->
+<!-- Copyright (c) 2026 The Tropo Authors -->
 
 # Navigation
 
@@ -40,7 +41,6 @@ needle at the top right points north. **Up** zooms in and **Down** zooms out, fr
 |---|---|
 | **Map up** | **North up**, or **Track up**: the map turns so the way you walk is up |
 | **Auto zoom** | The map picks the closest scale that shows where you are going. **Up** or **Down** switch it off |
-| **Hunt marks** | **Shown** (the default) or **Hidden**: the targets and shots marked from **Ballistics** |
 | **Map names** | **On** (the default) or **Off**: the names of towns, peaks and huts on the map ([Basemap](#basemap)). Off, a peak shows its height alone; your waypoints' names and the heard map's APRS callsigns stay |
 | **Contour lines** | **On** (the default) or **Off**: the ground's contour lines ([Contour lines](#contour-lines)). **Not loaded** while the radio has no height map |
 
@@ -60,9 +60,6 @@ both named after the station; **5** puts the heard map back on you, and **Back**
 stations you've heard show on the heard map too ([APRS stations](#aprs-stations)). Your navigation map never shows
 them, and it is just as you left it when you come back to it.
 
-**Ballistics > Mark target on map** marks the target, where the range and bearing put it, and the place you shoot
-from. The map shows a target as a red ring with a crosshair and the shot as a small red triangle, joined by a red line
-with the distance beside it.
 
 ### Basemap
 
@@ -134,7 +131,7 @@ it stops part way, press the button again: it goes on from the blocks already th
 `python3 tools/topo_write.py north-island.topo` from the firmware's source folder does the same (Python 3 with
 pyserial; `--port` names the serial port when it isn't found).
 
-With the Tramper Pi kit on the programming cable, its panel does it from a phone: **More > Firmware > Contour map**,
+With the Tropo Pi kit on the programming cable, its panel does it from a phone: **More > Firmware > Contour map**,
 **Load the map**. The Pi has the file. It takes as long, and a load stopped part way goes on from the blocks already
 there.
 

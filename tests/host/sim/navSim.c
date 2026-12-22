@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // A radio's debug link for a navigation copy, on standard input and output (a pipe, or a pseudo-terminal that a
 // copier opens as its serial port): the real navigation core on simulated NOR, with a walked track of three segments,
 // waypoints and a course, answering PING, VERSION and NAV (core/debuglink/debuglink_nav.c) through the real frame
@@ -166,7 +167,7 @@ int main(int argc, char **argv)
 	gap();
 	walk(first / 4u);
 	mark("LOOKOUT", NAV_SYM_NONE);
-	mark("STAG", NAV_SYM_TARGET);
+	mark("TRIG", 1u);	// a symbol byte another firmware stored: kept and copied as it is
 	gap();
 	walk(first / 4u);
 	mark("SUMMIT & 1", NAV_SYM_NONE);

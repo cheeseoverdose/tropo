@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 The Tropo Authors
 // The codeplug settings area (docs/spec/codeplug-settings.md): keyed values in one sector of the open-firmware EEPROM
 // image, for settings the open-firmware layout has no field for. Every call takes storage_lock, so any task may call
 #ifndef RFOUNDRY_CODEPLUG_KV_H
@@ -27,7 +28,7 @@
 #define CODEPLUG_KEY_SIG_BEGIN	0x0007u		// record: the signaling tone of a transmission's start (radio/sigtone.h SIG_REC_LEN)
 #define CODEPLUG_KEY_SIG_END	0x0008u		// record: ... of its end
 #define CODEPLUG_KEY_SIG_IDLE	0x0009u		// record: ... of a reception's end
-#define CODEPLUG_KEY_BALLISTICS	0x000Au		// record: the hunter's calculator's profile (core/ui/ui_ballistics.c)
+// 0x000A: not used here. The firmware this one grew from keeps a record there; one found is left as it is
 
 // Key families (record lists): record n is base + n (docs/spec/channel-modes.md 3). Every range is reserved whole,
 // so a later mode never renumbers
@@ -36,7 +37,7 @@
 #define CODEPLUG_KEY_SYS_KEY	0x0300u		// a system's own secret, key = 0x0300 + system (0x0300-0x03FF)
 #define CODEPLUG_KEY_CH_TAG	0x0400u		// channel tags, 0x0400 + channel - 1 (0x0400-0x07FF)
 #define CODEPLUG_KEY_MODE_SET	0x0A00u		// a kind's radio-wide record, key = 0x0A00 + kind (0x0A00-0x0AFF)
-#define CODEPLUG_KEY_BALL_BOOK	0x0B00u		// the calculator's saved profile n, 0x0B00 + n (0x0B00-0x0BFF; ui_ballistics.c)
+// 0x0B00-0x0BFF: not used here (records of the firmware this one grew from; left as they are)
 #define CODEPLUG_KEY_TARGET	0x1000u		// call targets the contact record can't hold (0x1000-0x17FF)
 #define CODEPLUG_KEY_TLIST	0x1800u		// receive lists of call targets (0x1800-0x18FF)
 #define CODEPLUG_KEY_TRAFFIC	0x1900u		// traffic keys, each a system's (0x1900-0x1CFF)

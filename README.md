@@ -1,15 +1,22 @@
-<!-- Tramper Nav Basic: this section is the fork's; RadioFoundry's README follows it unchanged -->
-# Tramper Nav Basic
+<!-- Tropo: this section is the fork's; RadioFoundry's README follows it unchanged -->
+# Tropo
 
 > **For the Baofeng DM-32UV only.** This firmware is built, tested and supported for no other radio. The other radios
 > in the source tree and in RadioFoundry's README below are RadioFoundry's: this fork doesn't build them.
 
-**Firmware for the Baofeng DM-32UV, based on [RadioFoundry](https://github.com/radiofoundry/radiofoundry) (MIT
-licensed).** It adds basic GPS navigation in the style of the old handheld GPS receivers: a track log, waypoints, a
-blank map of them, a pointer to a waypoint and a trip computer, and a boot screen to match; and a hunter's ballistic
-calculator with a riflescope range simulator (Tools > Ballistics). Everything RadioFoundry does stays as it is.
-[Navigation guide](docs/user/24-navigation.md) · [Ballistics guide](docs/user/25-ballistics.md) ·
-[Spec](docs/spec/navigate.md)
+**Ham radio and maps firmware for the Baofeng DM-32UV, based on
+[RadioFoundry](https://github.com/radiofoundry/radiofoundry) (MIT licensed).** It grew from Tramper Nav Basic
+(github.com/cheeseoverdose/tramper-nav-basic), also MIT, and keeps its radio and map features and nothing else.
+Everything RadioFoundry does stays as it is. On top of it:
+
+| | |
+|---|---|
+| SSTV | Slow-scan pictures received on the FM channel (Tools > SSTV) and sent from it, test patterns too; a computer on the cable sends its own pictures through the radio ([guide](docs/user/26-sstv.md), [spec](docs/spec/sstv.md)) |
+| APRS | Position beacons (plain, compressed, SmartBeaconing), messages with acks, the stations heard (Mic-E, objects and weather stations read too) in a list and on a map of their own, a digipeater, a KISS TNC and an iGate with a computer, on FM and over DMR ([guide](docs/user/13-aprs.md), [spec](docs/spec/aprs.md)). It doesn't make objects or decode telemetry |
+| Weather over APRS | A weather meter's reading on the programming port (a Kestrel DROP through Tropo Pi's bridge): on Home and the Weather page, and if you choose in each beacon's comment or as an APRS weather station (your callsign with SSID 13) ([spec](docs/spec/weather.md)) |
+| Data | With a Raspberry Pi on the cable ([Tropo Pi](https://github.com/cheeseoverdose/tropo-pi)), three ways to move messages and files from a phone, iPad or computer: the Tropo link ([guide](docs/user/30-link-data.md)), DMR data ([guide](docs/user/29-dmr-data.md)) and packet radio ([guide](docs/user/27-packet.md)). Email goes over packet or DMR data |
+| The Tropo link | The 70 cm channel shared with Tropo Deck and Tropo Beam radios (LilyGO's T-Deck and T-Beam 1W). Every transmission opens with a header saying how fast the sender's radio can go, so each pair uses the fastest speed both have: this radio 1000 bits a second through its FM audio path, two LilyGO radios up to 15,000. APRS works on it too ([spec](docs/spec/link-data.md), [APRS on it](docs/spec/tropo-link.md)) |
+| Maps | GPS navigation in the style of the old handheld receivers: a track log, waypoints, courses, a pointer and a trip computer, on a map of the North Island of New Zealand with contour lines ([guide](docs/user/24-navigation.md), [spec](docs/spec/navigate.md)) |
 
 <p>
 <img src="docs/ux/screens/240x320i10x5/home_fm.png" width="200" alt="Home screen: an FM repeater channel, its frequency, offset and tone">
@@ -21,13 +28,12 @@ calculator with a riflescope range simulator (Tools > Ballistics). Everything Ra
 
 | | |
 |---|---|
-| Build | GitHub Actions builds it for the DM-32UV on every push (**Actions > Build firmware**). Download the artifact `tramper-nav-basic-firmware` and unzip it: `rfoundry_dm32.bin` is the firmware, `topo-loader.html` the contour map loader. Locally: `make BOARD=dm32` ([building](docs/dev/building.md)) |
-| Install | The RadioFoundry [web installer](https://radiofoundry.org/flash/index.html): in its Build step open **Build it yourself** and pick `rfoundry_dm32.bin` under **Firmware file**. The radio's own update mode (hold PTT and SK1 while switching on) stays as a way back |
-| Releases | A push to `tramper-nav` that builds clean is also a [release](https://github.com/cheeseoverdose/tramper-nav-basic/releases) (`tnb-<date>-<commit>`, the newest 20 kept): the image without the codec, its manifest, the RadioFoundry tools and the Codeplug Editor for the Raspberry Pi kit ([tramper-pi](https://github.com/cheeseoverdose/tramper-pi)), which downloads the newest by itself, updates the radio over the programming cable and serves the editor to a phone |
+| Build | GitHub Actions builds it for the DM-32UV on every push (**Actions > Build firmware**). Download the artifact `tropo-firmware` and unzip it: `rfoundry_dm32.bin` is the firmware, `topo-loader.html` the contour map loader. Locally: `make BOARD=dm32` ([building](docs/dev/building.md)) |
+| Install | From a Raspberry Pi running Tropo Pi, over the USB programming cable: **More > Firmware** on its page (no keys to hold; the codeplug and the codec stay). Or the RadioFoundry [web installer](https://radiofoundry.org/flash/index.html): in its Build step open **Build it yourself** and pick `rfoundry_dm32.bin` under **Firmware file**. The radio's own update mode (hold PTT and SK1 while switching on) stays as a way back |
+| Releases | A push to `main` that builds clean is also a [release](https://github.com/cheeseoverdose/tropo/releases) (`tropo-<date>-<commit>`, the newest 20 kept): the image without the codec, its manifest, the RadioFoundry tools and the Codeplug Editor for the Raspberry Pi kit ([tropo-pi](https://github.com/cheeseoverdose/tropo-pi)), which fetches the newest by itself |
 | Storage | The 1 MB of data flash at 0xE00000, which RadioFoundry gave to the DMR ID database: the database has 1 MB less room |
 | Contour lines | The map draws them from a height map of the North Island, a file of its own (6.5 MB) loaded once over the programming cable with the contour map loader, a page for Chrome or Edge (`topo-loader.html`; or `python3 tools/topo_write.py north-island.topo`), in about 20 minutes. `tools/gen_topo.py` makes the file from LINZ's elevation data (CC BY 4.0). It stays through firmware updates. It lies in the data flash from 0x7B0000, where the DMR ID database's second area and the voice prompts' data were ([spec](docs/spec/navigate.md#9-contour-lines)) |
-| Kerchunk Decks | Tools > APRS > Kerchunk link: APRS with [Kerchunk Deck](https://github.com/cheeseoverdose/kerchunk-deck) radios (LilyGO T-Decks) on their 70 cm channel, through the FM audio path at 1000 bits a second ([guide](docs/user/13-aprs.md#with-kerchunk-decks), [spec](docs/spec/kerchunk-link.md)). Host tested; its deviation and polarity still to be checked on the bench |
-| Status | Tested in the host simulator and unit tests, not yet on a radio |
+| Status | Tested in the host tests (the radio core against stand-ins for the hardware), not yet on a radio. The Tropo link's deviation, polarity and timing are for the bench first ([what to check](docs/spec/link-data.md#9-tests-and-what-the-bench-must-still-check)) |
 | Disclaimer | Provided as is, without warranty, and used entirely at your own risk: the authors take no responsibility for how it's used. Use it only where, and in the way, it is legal in your country or jurisdiction and under your license ([DISCLAIMER.md](DISCLAIMER.md)) |
 
 ### Limitations

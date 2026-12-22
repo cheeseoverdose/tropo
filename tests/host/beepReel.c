@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 The Tropo Authors
 // Records the beep reel, a video of the UI simulator in which every beep in core/radio/beep.h plays once, in the
 // situation where a radio would play it. This program writes the pieces (PNG frames, the audio as a WAV, the captions
 // as ASS subtitles, and a WAV of each beep on its own) and tools/beep_reel.py encodes them into an MP4 with ffmpeg.
@@ -62,7 +63,6 @@ static const struct {
 static const char *const ui_beeps[] = {
 	[UI_BEEP_KEY] = "KEY", [UI_BEEP_ERROR] = "ERROR", [UI_BEEP_MESSAGE] = "MESSAGE",
 	[UI_BEEP_BATTERY_LOW] = "BATTERY_LOW", [UI_BEEP_CALL_ALERT] = "CALL_ALERT", [UI_BEEP_BOOT] = "BOOT",
-	[UI_BEEP_SHOT] = "SHOT", [UI_BEEP_GONG] = "GONG", [UI_BEEP_GONG_BIG] = "GONG_BIG", [UI_BEEP_SPRAY] = "SPRAY",
 	[UI_BEEP_MENU] = "MENU", [UI_BEEP_BACK] = "BACK",
 };
 
@@ -112,10 +112,6 @@ static const step_t steps[] = {
 	{ "Back on the trunked system after its fallback channel", NULL, "SYSTEM_BACK", false, false, 0 },
 	{ "Emergency heard", "emergency:3105678", "EMERGENCY", false, false, 0 },
 	{ NULL, "back", NULL, false, false, 500 },
-	{ "Ballistics range: a shot, the gong and the IPSC plate ringing, the spray can", NULL, "SHOT", false, false, 300 },
-	{ NULL, NULL, "GONG", false, false, 300 },
-	{ NULL, NULL, "GONG_BIG", false, false, 300 },
-	{ NULL, NULL, "SPRAY", false, false, 300 },
 	{ "Power-up: Home, then a zip and a ding", "battery:100 reboot", NULL, false, false, 0 },	// full: no warning
 	{ NULL, NULL, "BOOT", false, true, 1000 },	// as Home is first drawn (ui.c)
 };

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The Tramper Nav Basic Authors
+# Copyright (c) 2026 The Tropo Authors
 """navCopyTest: a navigation copy end to end (docs/spec/debuglink.md 3.31) between tools/rfoundry_debug.py and a
 simulated radio (tests/host/sim/navSim.c: the real navigation core and NAV command behind the real frame parser).
 
@@ -110,7 +111,7 @@ def main():
     check(whole == pts + new, "the copy joins up")
 
     wpts = link.nav_waypoints()
-    check([w["name"] for w in wpts] == ["CARPARK", "LOOKOUT", "STAG", "SUMMIT & 1"], f"waypoints {wpts}")
+    check([w["name"] for w in wpts] == ["CARPARK", "LOOKOUT", "TRIG", "SUMMIT & 1"], f"waypoints {wpts}")
     check([w["symbol"] for w in wpts] == [0, 0, 1, 0] and all(w["time"] for w in wpts), "symbols and times")
     courses = link.nav_courses()
     check(courses == [{"number": 1, "name": "RIDGE", "points": [1, 2, 4]}], f"courses {courses}")

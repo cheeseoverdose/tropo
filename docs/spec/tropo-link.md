@@ -1,17 +1,19 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 The Tramper Nav Basic Authors -->
-# APRS on the Kerchunk link
+<!-- Copyright (c) 2026 The Tropo Authors -->
+# APRS on the Tropo link
 
-The Kerchunk link is the air protocol of Kerchunk Deck, firmware for LilyGO T-Deck radios (an ESP32-S3 with an SX1262
-chip): a 70 cm channel shared by radios of several speeds, where a short speed header opens every transmission and
+The Tropo link is the air protocol of Tropo Deck and Tropo Beam, firmware for LilyGO's T-Deck and T-Beam radios (an
+ESP32-S3 with an SX1262 chip), and the one Kerchunk Deck speaks: a 70 cm channel shared by radios of several speeds, where a short speed header opens every transmission and
 the receiver picks the speed of the next one. Its slowest level, the **shared level**, is made for radios that send
 and hear FSK through their FM audio path, and it is the calling level, so every radio on the channel hears every
-header. With `CONFIG_KERCHUNK_LINK` an FM radio with an APRS receive path speaks APRS on it: the same positions,
-messages, acks and weather as on 144.575, between it and Kerchunk Decks.
+header. With `CONFIG_TROPO_LINK` an FM radio with an APRS receive path speaks APRS on it: the same positions,
+messages, acks and weather as on 144.575, between it and Tropo Decks. A computer on its cable can also use it as a
+modem on the link, for messages and files: the link's data mode, which has its own page ([link-data.md](link-data.md)).
 
-The protocol's full description is Kerchunk Deck's `docs/air-link.md` (github.com/cheeseoverdose/kerchunk-deck). The
-files `core/klink/tl_frame.*`, `tl_rs.*` and `tl_smodem.*` are the same as its `components/tlink` (only a copyright
-line differs): change them in both. This page is what this firmware does with them.
+The protocol's full description is Tropo Deck's `docs/air-link.md` (github.com/cheeseoverdose/tropo-deck). The
+files `core/klink/tl_frame.*`, `tl_rs.*` and `tl_smodem.*` are the same as its `components/tlink` (only the
+copyright lines differ): change them in both. This page is what this firmware does with them.
 
 | Section | Topic |
 |---|---|
@@ -70,15 +72,17 @@ from zero crossings and hunts either sync in either polarity; a chip pair `0 0` 
 for the Reed-Solomon. A header that decodes is a **UI burst on the shared level**: then its blocks are listened for,
 each decoded, and a block of type 1 (an AX.25 frame) goes to `aprs_rx_frame` as a frame off the air, whole or once
 its blocks have all come (they are put together by message number and offset). Everything else on the channel is
-for others: acknowledgements, DATA bursts between Kerchunk Decks, and bursts on the faster levels (LoRa, 4.8 to 15
-kbit/s FSK), which an FM receiver can't read. A Kerchunk Deck sends APRS as UI bursts on the shared level, the calling
-level, to everyone.
+for others: acknowledgements, DATA bursts between Tropo Decks, and bursts on the faster levels (LoRa, 4.8 to 15
+kbit/s FSK), which an FM receiver can't read. A Tropo Deck sends APRS as UI bursts on the shared level, the calling
+level, to everyone. With the link's data mode on for a computer on the cable, the headers and the DATA bursts to our
+callsign are that computer's too ([link-data.md](link-data.md) 3), and the modem listens on the link's channel
+whatever the switch below says.
 
 ## 4. The setting and the UI
 
-Tools > APRS > **Kerchunk link** (On / Off, after Send weather; dimmed without the board's PCM path): with it on, APRS
+Tools > APRS > **Tropo link** (On / Off, after Send weather; dimmed without the board's PCM path): with it on, APRS
 works on the link's channel instead of APRS's frequency, and the Frequency row shows the link's channel; OK on it
-opens the frequency entry ([aprs.md](aprs.md) 10) for the channel, 432.650 MHz until set (a Kerchunk Deck's first
+opens the frequency entry ([aprs.md](aprs.md) 10) for the channel, 432.650 MHz until set (a Tropo Deck's first
 channel). Off, APRS is back on its own frequency with AFSK, its region and custom frequency as they were; the
 codeplug's APRS record keeps APRS's own frequency whatever the link does ([aprs.md](aprs.md) 11). To receive, the
 radio sits on a channel at the link's frequency, FM, 25 kHz, as for APRS on its frequency.
@@ -91,8 +95,9 @@ reads the stored switch as off.
 
 The modem's state comes from the RTOS heap only while it works (`pvPortMalloc`): about 1.8 KB while a burst goes out
 (its chips, the header and up to 4 blocks; `TL_SMOD_TX_BLOCKS` in `core/klink/tl_config.h`) and about 2.3 KB while
-the receive path listens on the link's channel. A burst that finds no memory waits a second; a listen that finds none
-is tried again with the receive path's usual retry. The code is about 7 KB, and its static RAM about 0.6 KB (the
+the receive path listens on the link's channel; data mode adds about 1.8 KB while a computer keeps it on. A burst that
+finds no memory waits a second; a listen that finds none
+is tried again with the receive path's usual retry. The code is about 10 KB with data mode, and its static RAM about 0.6 KB (the
 Reed-Solomon tables).
 
 The debug link's APRS view (`aprs`, [debuglink.md](debuglink.md)) adds `aprs.link_rx` (the receive path runs the
@@ -107,7 +112,7 @@ erasures, APRS frames from a radio with an FSK chip (Gaussian FSK, a frequency o
 transmit through an FM transmitter's audio (pre-emphasis, limiter, splatter filter) into an FSK chip's receiver,
 long frames in several blocks, what isn't for APRS left alone, and the refusals. `aprsRadioTestKlink`: the setting
 stored and read back, a beacon going out through the radio core as a burst on the link's channel at 25 kHz with the
-link's level, a message and a position heard from a Kerchunk Deck, our ack going back on the link, the receive path's
+link's level, a message and a position heard from a Tropo Deck, our ack going back on the link, the receive path's
 modem changing with the setting, and the heap given back.
 
 On the radio, before it is relied on: the deviation the link's level gives (4 kHz wanted), the polarity (a chip of 1

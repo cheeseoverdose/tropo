@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 The Tropo Authors
 // The radio core's everyday features (docs/spec/radio-features.md): the scan, beep and battery modules on their own,
 // then scan, TX time-out warning, busy channel lockout, roger beep, 1750 Hz burst, VOX, battery monitor, receiver
 // battery saving and the DMR beeps through radio_sm.c, against a fake board whose receiver hears signals per frequency
@@ -5082,14 +5083,14 @@ static void test_key_tone_wait(void)
 	run(500);
 	beep_get_stats(&b1);
 	CHECK(b1.played == b0.played + 1 && b1.last == BEEP_KEY);
-	// the key's work asks for a sound (a shot): that one, and no menu sound over it
+	// the key's work asks for a sound (a call alert's): that one, and no menu sound over it
 	beep_get_stats(&b0);
 	req(RREQ_BEEP, BEEP_KEY);
-	req(RREQ_BEEP, BEEP_SHOT);
+	req(RREQ_BEEP, BEEP_CALL_ALERT);
 	req(RREQ_BEEP, BEEP_MENU);
 	run(500);
 	beep_get_stats(&b1);
-	CHECK(b1.played == b0.played + 1 && b1.last == BEEP_SHOT);
+	CHECK(b1.played == b0.played + 1 && b1.last == BEEP_CALL_ALERT);
 	// the radio's own sound (the transmission refused: TX inhibit) keeps its place too
 	settings(set_inhibit);
 	beep_get_stats(&b0);

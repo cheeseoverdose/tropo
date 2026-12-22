@@ -1,10 +1,11 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 The Tramper Nav Basic Authors -->
+<!-- Copyright (c) 2026 The Tropo Authors -->
 # Disclaimer
 
 **Use this firmware only where, and in the way, it is legal for you to do so.**
 
-Tramper Nav Basic (this repository: the firmware, its tools, the contour map loader and everything built from them)
+Tropo (this repository: the firmware, its tools, the contour map loader and everything built from them)
 is provided **"as is", without warranty of any kind**, express or implied, including any warranty that it works, is
 accurate, is safe, is fit for a particular purpose, or doesn't infringe anyone's rights, as its [LICENSE](LICENSE)
 says too. You use it **entirely at your own risk**.
@@ -27,9 +28,7 @@ any license you hold. Before you transmit with it, make sure, for example, that:
 - what you send is allowed: amateur licenses commonly forbid encryption, business or paid traffic, music and
   broadcasting, and restrict third-party traffic;
 - installing modified firmware on your radio, and using the radio with it, is allowed where you are (it can void the
-  radio's warranty and its type approval or certification);
-- your use of the ballistic calculator, and anything you do with a firearm, follows the firearms and hunting law that
-  applies to you.
+  radio's warranty and its type approval or certification).
 
 The pages here that mention New Zealand's rules are the authors' reading of them, to explain how the firmware was
 designed. They are not legal advice, they may be incomplete or out of date, and they say nothing about any other
@@ -38,15 +37,14 @@ qualified adviser.
 
 ## Not for safety
 
-The navigation (map, contour lines, track log, waypoints, pointer and trip computer), the ballistic calculator and
-riflescope simulator, the weather readings and anything else the radio shows are aids only. They can be wrong,
-incomplete or missing. Don't rely on them where safety depends on it: in the outdoors carry a proper map and compass,
-know how to use them and tell someone your plans; confirm every ballistic figure by shooting at a safe range, and
-follow the rules of firearm safety. A radio is not a distress beacon: carry a proper one (a PLB).
+The navigation (map, contour lines, track log, waypoints, pointer and trip computer), the weather readings and
+anything else the radio shows are aids only. They can be wrong, incomplete or missing. Don't rely on them where
+safety depends on it: in the outdoors carry a proper map and compass, know how to use them and tell someone your
+plans. A radio is not a distress beacon: carry a proper one (a PLB).
 
 ## Others' work
 
 RadioFoundry, on which this firmware is based, is MIT licensed, and its notices stay as [FORKING.md](FORKING.md) asks.
 Third-party code and data keep their own licenses ([LICENSES](LICENSES)), among them the map data from Toitū Te Whenua
 Land Information New Zealand and the Department of Conservation (CC BY 4.0) and Natural Earth (public domain).
-Tramper Nav Basic is not affiliated with or endorsed by Baofeng, RadioFoundry, NZART, LINZ, DOC or any radio's maker.
+Tropo is not affiliated with or endorsed by Baofeng, RadioFoundry, NZART, LINZ, DOC or any radio's maker.

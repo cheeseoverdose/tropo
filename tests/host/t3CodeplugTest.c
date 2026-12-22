@@ -507,7 +507,7 @@ static void test_debuglink(void)
 	CHECK(codeplug_kv_get(SYS(0), back, sizeof back) == SYS_LEN && back[BLOCK + 4] == 7 && back[BLOCK + 22] == 2);
 	CHECK(cpkv(DL_CPKV_SET, SYS(0), SYS_LEN + 1, &cc, 1, out) == 1 && out[0] == DL_ST_BAD_ARG);
 	CHECK(cpkv(DL_CPKV_SET, 0x7F00, 4, &cc, 1, out) == 1 && out[0] == DL_ST_BAD_ARG);	// a patch of no value
-	// A value longer than a set holds (the ballistics profile's 130 bytes) reads whole, and from an offset
+	// A value longer than a set holds (130 bytes) reads whole, and from an offset
 	uint8_t big[150];
 	for (unsigned k = 0; k < sizeof big; k++)
 		big[k] = (uint8_t)(k * 7 + 1);

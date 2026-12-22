@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // The air where the radio is (weather.h)
 #include <string.h>
 #include "weather/weather.h"
@@ -11,7 +12,7 @@
 // degrees true, T; 15-16 magnetic, M; 17-18 wind speed in knots, N; 19-20 in m/s, M
 #define MDA_FIELDS	21
 
-// What a reading's values may be: the calculator's and APRS's ranges with some room
+// What a reading's values may be: APRS's ranges with some room
 #define PRESS_MIN	3000	// 0.1 hPa
 #define PRESS_MAX	11000
 #define TEMP_MIN	-600	// 0.1 C
@@ -251,7 +252,7 @@ bool weather_get(weather_t *out, uint32_t now_ms, const weather_here_t *here)
 	out->bearing = best_d != WEATHER_DIST_NONE ? aprs_bearing_deg(here->lat, here->lon, r.lat, r.lon) :
 		       WEATHER_U16_NONE;
 	out->baro_hpa10 = r.baro_hpa10;
-	// The pressure the calculator needs is the one at the radio: the station's sea level figure brought up to the
+	// The pressure shown is the one at the radio: the station's sea level figure brought up to the
 	// radio's height, else to the station's own
 	int32_t alt = here != NULL && here->alt_m != WEATHER_ALT_NONE ? here->alt_m : r.alt_m;
 	out->press_hpa10 = r.baro_hpa10 != 0 && alt != WEATHER_ALT_NONE ? weather_station(r.baro_hpa10, alt) : 0;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 The Tropo Authors
 // The ui_svc.h calls for text messages, call alert and radio check, on the DMR data service's API
 // (core/dmr/dmr_data_api.h, safe from any task). Its events are polled (dmr_data_serial) and handed to the UI as
 // ui_notify events, which become banners. Built only with the data core; otherwise the weak stubs stay.
@@ -11,6 +12,9 @@
 #include "dmr/dmr_data_api.h"
 #if CONFIG_HOST_DGRAM
 #include "dmr/hostDgram.h"
+#endif
+#if CONFIG_TROPO_LINK
+#include "klink/klink.h"
 #endif
 #include "codeplug/codeplug.h"
 #include "hal_time.h"
@@ -109,6 +113,11 @@ bool ui_svc_call_alert(uint32_t id)
 #if CONFIG_HOST_DGRAM
 bool ui_svc_data_mode(void)
 {
+#if CONFIG_TROPO_LINK
+	if (klink_data_on()) {
+		return true;	// the link's data mode (link-data.md): the same word on the screen
+	}
+#endif
 	return hostDgramOn();
 }
 #endif

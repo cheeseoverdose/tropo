@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The Tramper Nav Basic Authors
+# Copyright (c) 2026 The Tropo Authors
 """Fetches what tools/gen_basemap.py builds the North Island basemap from (docs/spec/navigate.md 7), into a folder:
 
   ne/*.geojson   Natural Earth 10 m layers (public domain), from its GitHub repository
@@ -68,7 +69,7 @@ def get(url, binary=False, tries=3):
 	last = None
 	for _ in range(tries):
 		try:
-			req = urllib.request.Request(url, headers={'User-Agent': 'tramper-nav-basic map data'})
+			req = urllib.request.Request(url, headers={'User-Agent': 'tropo map data'})
 			with urllib.request.urlopen(req, timeout=180) as r:
 				data = r.read()
 				return data if binary else data.decode('utf-8-sig')

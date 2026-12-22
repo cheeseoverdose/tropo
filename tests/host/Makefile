@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
 # Copyright (c) 2026 The Tramper Nav Basic Authors
+# Copyright (c) 2026 The Tropo Authors
 # Copyright (c) 2026 Open25-DM32 Authors
 ## Host unit tests for the hardware independent parts of the firmware
 ##
@@ -505,19 +506,20 @@ APRSRT  := aprsRadioTest.c $(CORE)/radio/radio_sm.c $(CORE)/codeplug/codeplug_ke
 aprsRadioTest: $(APRSRT) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/aprs/*.h)
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. $(FMONLY) -o $@ $(APRSRT) -lm
 
-# APRS on the Kerchunk link (CONFIG_KERCHUNK_LINK, docs/spec/kerchunk-link.md): its Reed-Solomon, header and blocks,
+# APRS on the Tropo link (CONFIG_TROPO_LINK, docs/spec/tropo-link.md): its Reed-Solomon, header and blocks,
 # and APRS frames both ways through models of an FSK chip radio and an FM radio's audio path
 TESTS   += klinkTest
 KLINKLIB := $(CORE)/klink/klink.c $(CORE)/klink/tl_frame.c $(CORE)/klink/tl_rs.c $(CORE)/klink/tl_smodem.c
 klinkTest: klinkTest.c $(KLINKLIB) $(wildcard $(CORE)/klink/*.h)
-	$(CC) $(CFLAGS) -Istubs/heap_rtos -DCONFIG_KERCHUNK_LINK=1 -o $@ klinkTest.c $(KLINKLIB) -lm
+	$(CC) $(CFLAGS) -Istubs/heap_rtos -DCONFIG_TROPO_LINK=1 -o $@ klinkTest.c $(KLINKLIB) -lm
 
-# The same through the radio core (aprsRadioTest.c's Kerchunk link part): the setting, APRS's frames as the link's
+# The same through the radio core (aprsRadioTest.c's Tropo link part): the setting, APRS's frames as the link's
 # bursts on the PCM path, its receive path's modem on the link's channel, the heap given back
 TESTS   += aprsRadioTestKlink
 aprsRadioTestKlink: $(APRSRT) $(KLINKLIB) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/aprs/*.h) \
 		    $(wildcard $(CORE)/klink/*.h)
-	$(CC) $(CFLAGS) $(CORE_HAL) -I. -Istubs/heap_rtos $(FMONLY) -DCONFIG_KERCHUNK_LINK=1 -o $@ $(APRSRT) $(KLINKLIB) -lm
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. -Istubs/heap_rtos $(FMONLY) -DCONFIG_TROPO_LINK=1 -o $@ $(APRSRT) $(KLINKLIB) \
+		$(CORE)/debuglink/debuglink_link.c -lm
 
 # The same with SSTV receive (CONFIG_SSTV, docs/spec/sstv.md 4): its screen taking the receive path, from APRS too
 TESTS   += aprsRadioTestSstv
@@ -832,20 +834,15 @@ UIAPP   := $(UI) $(CORE)/ui/ui_app.c $(CORE)/ui/ui_menus.c $(CORE)/ui/ui_find.c 
            $(CORE)/navigate/basemap_data.c $(CORE)/navigate/topo.c \
            $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/zone_edit.c $(CORE)/codeplug/zone_shift.c $(CORE)/radio/radio_am.c \
            $(CORE)/radio/radio_bcast.c $(CORE)/support/sha256.c $(CORE)/support/image_hash.c \
-           $(CORE)/support/support_info.c $(CORE)/ui/ui_ballistics.c $(CORE)/ui/ui_scope.c \
-           $(CORE)/ballistics/ballistics.c $(CORE)/ballistics/optics.c $(CORE)/ballistics/ammo.c $(CORE)/ballistics/steel.c $(CORE)/ballistics/shot.c \
-           $(CORE)/ballistics/vehicle.c $(CORE)/ballistics/live.c $(CORE)/ui/ui_sstv.c $(CORE)/sstv/sstv.c $(CORE)/sstv/sstv_tx.c \
+           $(CORE)/support/support_info.c $(CORE)/ui/ui_sstv.c $(CORE)/sstv/sstv.c $(CORE)/sstv/sstv_tx.c \
            $(CORE)/ui/ui_weather.c sim/ui_sim.c sim/ui_png.c
 # The About page's data header, as the firmware build makes it (tools/gen_about.py; the STM32F4 list stands in)
 ABOUT_H := out/gen/rfoundry_about.h
 $(shell python3 $(ROOT)/tools/gen_about.py $(ROOT)/MAINTAINERS $(ROOT)/platform/stm32f4/THIRD_PARTY $(ABOUT_H) >/dev/null)
 UIFLAGS := -std=gnu99 -Wall -Wextra -Wno-unused-parameter -Wshadow -g $(COVFLAGS) $(SANFLAGS) -I$(CORE) -I$(ROOT)/hal -I. -Iout/gen \
            '-DGFX_FB_BYTES=(320u*320u*2u)' -DGFX_MAX_ROWS=320 -DCONFIG_FONT_XL=1 -DFONT_BOTH -DGFX_INDEXED=1 -DGFX_FIT_TRACE \
-           -DCONFIG_NAV_BASEMAP=1 -DCONFIG_BALLISTICS=1 -DCONFIG_BALL_PROFILES=1
-# The calculator's range simulator and shotgun: in the UI builds but uiFlowTestCalc's (the calculator alone, as the
-# DM-32UV ships it)
-BALLSIM := -DCONFIG_BALLISTICS_SIM=1 -DCONFIG_BALLISTICS_SHOTGUN=1
-# A weather instrument on the host port (CONFIG_WEATHER: the calculator's Weather from, the APRS page's Weather row):
+           -DCONFIG_NAV_BASEMAP=1
+# A weather instrument on the host port (CONFIG_WEATHER: the Weather screen, the APRS page's Weather row):
 # in the UI builds but uiFlowTestNoColor's, which runs the flows without it
 WEATHER := -DCONFIG_WEATHER=1
 # New Zealand's clock and grid, the map's contour lines and Home's rows for someone outdoors (CONFIG_NAV_NZ,
@@ -856,26 +853,24 @@ OUTDOOR := -DCONFIG_NAV_NZ=1 -DCONFIG_NAV_TOPO=1 -DCONFIG_HOME_INFO=1
 # (it needs a color display). Packet mode (CONFIG_PACKET: the status strip's PKT) and data mode (CONFIG_HOST_DGRAM: its
 # DATA) the same way
 OUTDOOR += -DCONFIG_SSTV=1 -DCONFIG_PACKET=1 -DCONFIG_HOST_DGRAM=1
-# The APRS page's Kerchunk link row (CONFIG_KERCHUNK_LINK): the DM-32UV's set too
-OUTDOOR += -DCONFIG_KERCHUNK_LINK=1
-UIDEPS  := $(UIAPP) $(ABOUT_H) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/navigate/*.h $(CORE)/ballistics/*.h $(CORE)/sstv/*.h \
+# The APRS page's Tropo link row (CONFIG_TROPO_LINK): the DM-32UV's set too
+OUTDOOR += -DCONFIG_TROPO_LINK=1
+UIDEPS  := $(UIAPP) $(ABOUT_H) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/navigate/*.h $(CORE)/sstv/*.h \
 	$(CORE)/ui/fonts/*.inc sim/ui_sim.h)
-TESTS   += uiFlowTest uiFlowTestNoColor uiFlowTestCalc uiSim
+TESTS   += uiFlowTest uiFlowTestNoColor uiFlowTestSerial uiSim
 TESTS   += uiFlowTestSatellite
 
 uiFlowTest: uiFlowTest.c $(UIDEPS)
-	$(CC) $(UIFLAGS) $(BALLSIM) $(OUTDOOR) $(WEATHER) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -o $@ \
+	$(CC) $(UIFLAGS) $(OUTDOOR) $(WEATHER) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -o $@ \
 		uiFlowTest.c $(UIAPP) -lz
 
-# The flows with the ballistic calculator alone (CONFIG_BALLISTICS_SIM=n, CONFIG_BALLISTICS_SHOTGUN=n): no range
-# simulator, no scope models (the turrets' unit and click), no shotgun. And as a radio whose host link is a serial
-# cable: without hotspot mode (CONFIG_HOTSPOT=n: no Hotspot row in Tools, its 3 opens nothing, none in Settings >
+# The flows as a radio whose host link is a serial cable: without hotspot mode (CONFIG_HOTSPOT=n: no Hotspot row in Tools, its 3 opens nothing, none in Settings >
 # Connections) and with PPP instead of the USB network adapter (CONFIG_NET_PPP=y, CONFIG_USB_NETWORK=n: no USB network
 # row, its 4 opens nothing; the status strip shows the PPP link). Without the night2 theme and its Home
 # (CONFIG_NIGHT2=n, CONFIG_HOME_PANEL=n): Theme ends at Night. Without the Zones list (CONFIG_ZONE_LIST=n, and with it
 # the zone editor and zone sharing): the hub's 4 is Weather, SSTV has Tools' 3, the VFO is a typed frequency away. And
 # without roaming (CONFIG_DMR_ROAMING=n): no Roaming row in Tools, its 6 opens nothing
-uiFlowTestCalc: uiFlowTest.c $(UIDEPS)
+uiFlowTestSerial: uiFlowTest.c $(UIDEPS)
 	$(CC) $(UIFLAGS) $(OUTDOOR) $(WEATHER) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_HOTSPOT=0 \
 		-DCONFIG_USB_NETWORK=0 -DCONFIG_NET_PPP=1 -DCONFIG_NIGHT2=0 -DCONFIG_ZONE_LIST=0 -DCONFIG_DMR_ROAMING=0 \
 		-o $@ uiFlowTest.c $(UIAPP) -lz
@@ -887,18 +882,18 @@ uiFlowTestCalc: uiFlowTest.c $(UIDEPS)
 # (CONFIG_AM_RX=n): no 8.33 kHz VFO step; and without a weather instrument (CONFIG_WEATHER=n): no Weather rows.
 # uiFlowTest has P25 and NXDN (CONFIG_P25, CONFIG_NXDN) and this one not: their home screen flows run in the first
 uiFlowTestNoColor: uiFlowTest.c $(UIDEPS)
-	$(CC) $(UIFLAGS) $(BALLSIM) -DCONFIG_UI_COLOR=0 -DCONFIG_LANG_ES=0 -DCONFIG_BACKLIGHT_TEST=1 -DCONFIG_DMR_PRIVACY=0 \
+	$(CC) $(UIFLAGS) -DCONFIG_UI_COLOR=0 -DCONFIG_LANG_ES=0 -DCONFIG_BACKLIGHT_TEST=1 -DCONFIG_DMR_PRIVACY=0 \
 		-DCONFIG_AM_RX=0 -o $@ \
 		uiFlowTest.c $(UIAPP) -lz
 
 uiFlowTestSatellite: uiFlowTest.c $(UIDEPS)
-	$(CC) $(UIFLAGS) $(BALLSIM) $(OUTDOOR) $(WEATHER) -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
+	$(CC) $(UIFLAGS) $(OUTDOOR) $(WEATHER) -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
 
 # UI_LANG=<code> also builds that language in (CONFIG_LANG_<CODE>=1), so a gallery can render in a language that is
 # off by default: make -B uiSim UI_LANG=fr (docs/dev/translating.md). The CJK face compiles to nothing without Chinese
 UI_LANG_FLAG := $(if $(UI_LANG),-DCONFIG_LANG_$(shell echo '$(UI_LANG)' | tr a-z A-Z)=1)
 uiSim: uiSim.c $(UIDEPS) $(CJK)
-	$(CC) $(UIFLAGS) $(BALLSIM) $(OUTDOOR) $(WEATHER) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -o $@ uiSim.c $(UIAPP) \
+	$(CC) $(UIFLAGS) $(OUTDOOR) $(WEATHER) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -o $@ uiSim.c $(UIAPP) \
 		$(CJK) -lz
 
 # The beep reel (tools/beep_reel.py). BEEP_DIR picks the beep.c and beep.h to build with, so CI can build the base
@@ -935,7 +930,7 @@ ui-sheets: uiSim
 	UI_GALLERY_COLORS="$(UI_GALLERY_COLORS)" ./uiSim --sheets out/sheets $(GEOM)
 
 run: run-ui
-run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestCalc uiFlowTestNoColor uiFlowTestSatellite uiSim beepReel
+run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestSerial uiFlowTestNoColor uiFlowTestSatellite uiSim beepReel
 	./gfxTest
 	./gfxTestZh
 	./gfxFbEdgeTest
@@ -943,7 +938,7 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault 
 	./i18nTestNoLang
 	./i18nTestDefault
 	./uiFlowTest
-	./uiFlowTestCalc
+	./uiFlowTestSerial
 	./uiFlowTestNoColor
 	./uiFlowTestSatellite
 	./uiSim --layout
@@ -1724,20 +1719,6 @@ ifneq ($(PYTHON),)
 endif
 .PHONY: run-topoloader
 
-# The hunter's calculator's solver (core/ballistics, docs/spec/ballistics.md) against a double-precision reference of
-# the same model and a published trajectory table. libm only for the reference
-TESTS   += ballisticsTest
-BALLT   := $(CORE)/ballistics/ballistics.c $(CORE)/ballistics/optics.c $(CORE)/ballistics/ammo.c $(CORE)/ballistics/shot.c \
-	$(CORE)/ballistics/steel.c $(CORE)/ballistics/vehicle.c $(CORE)/navigate/nav_geo.c
-ballisticsTest: ballisticsTest.c $(BALLT) $(wildcard $(CORE)/ballistics/*.h) $(CORE)/navigate/nav_geo.h
-	$(CC) $(CFLAGS) -Wshadow -DCONFIG_BALLISTICS=1 -DCONFIG_BALLISTICS_SIM=1 -DCONFIG_BALLISTICS_SHOTGUN=1 -o $@ \
-		ballisticsTest.c $(BALLT) -lm
-
-run: run-ballistics
-run-ballistics: ballisticsTest
-	./ballisticsTest
-.PHONY: run-ballistics
-
 # The air from a weather instrument on the host port (core/weather, docs/spec/weather.md): MDA sentences, freshness and
 # the sea level reduction (libm only for the reference); and APRS with it (aprsRadioTest with CONFIG_WEATHER): the '$'
 # lines the port takes with KISS off, our beacons' comment, the weather station's reports
@@ -1755,64 +1736,6 @@ run-weather: weatherTest aprsRadioTestWx
 	./weatherTest
 	./aprsRadioTestWx
 .PHONY: run-weather
-
-# The calculator's compass on the host port (core/ballistics/compass.c)
-TESTS   += compassTest
-compassTest: compassTest.c $(CORE)/ballistics/compass.c $(CORE)/ballistics/compass.h $(NMEALIB)
-	$(CC) $(CFLAGS) -Wshadow -DCONFIG_BALLISTICS=1 -DCONFIG_WEATHER=1 -o $@ compassTest.c \
-		$(CORE)/ballistics/compass.c $(NMEALIB)
-run: run-compass
-run-compass: compassTest
-	./compassTest
-.PHONY: run-compass
-
-# The calculator's state for a computer (core/ballistics/live.c) and the debug link's BALL (debuglink_ball.c)
-TESTS   += ballLiveTest
-ballLiveTest: ballLiveTest.c $(CORE)/ballistics/live.c $(CORE)/ballistics/live.h $(CORE)/debuglink/debuglink_ball.c
-	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_BALLISTICS=1 -DCONFIG_WEATHER=1 -o $@ ballLiveTest.c \
-		$(CORE)/ballistics/live.c $(CORE)/debuglink/debuglink_ball.c
-run: run-balllive
-run-balllive: ballLiveTest
-	./ballLiveTest
-.PHONY: run-balllive
-
-# The calculator's profile described for the Pi's settings page (docs/spec/ballistics.md 4.1), built as the radio
-# ships the calculator (as uiFlowTestCalc: no range simulator, no shotgun); the release's pi-tools archive carries what
-# it prints. The check: it is JSON, every value is there, and the Pi's reading of it (pi/ball_profile.py's) holds
-TESTS   += ballProfile
-ballProfile: ballProfile.c $(UIDEPS)
-	$(CC) $(UIFLAGS) $(OUTDOOR) $(WEATHER) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DBALL_DESCRIBE=1 \
-		-o $@ ballProfile.c $(UIAPP) -lz
-run: run-ballprofile
-run-ballprofile: ballProfile
-	./ballProfile > out/ballistics-profile.json
-	python3 -B ballProfileCheck.py out/ballistics-profile.json
-.PHONY: run-ballprofile
-
-# The radio's calculator on a computer of its own (ballEngine.c, docs/spec/ballistics.md 7.6): built as ballProfile, with
-# the radio's own host port code (SIM_RADIO_HOST_PORT: compass.c and its service, in place of the simulator's stand-ins)
-# and without the map's height grids and the PNG writer, so without zlib (the release builds it for the Pi). char is
-# unsigned, as on the radio. The check: a new radio's profile, settings, saved profiles, aims and the weather, as the
-# calculator's flows have them
-ENGINE_FLAGS := $(filter-out -DCONFIG_NAV_TOPO=1,$(OUTDOOR)) $(WEATHER) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 \
-	-DCONFIG_NXDN=1 -DSIM_RADIO_HOST_PORT=1 -funsigned-char
-ENGINE_SRC := $(filter-out sim/ui_png.c,$(UIAPP)) $(CORE)/ballistics/compass.c $(CORE)/position/nmea.c \
-	$(CORE)/ui/ui_svc_compass.c
-TESTS   += ballEngine
-ballEngine: ballEngine.c $(UIDEPS) sim/ui_sim_ball.h $(CORE)/ballistics/compass.c $(CORE)/ui/ui_svc_compass.c
-	$(CC) $(UIFLAGS) $(ENGINE_FLAGS) -o $@ ballEngine.c $(ENGINE_SRC)
-run: run-ballengine
-run-ballengine: ballEngine ballProfile
-	python3 -B ballEngineCheck.py ./ballEngine ./ballProfile
-.PHONY: run-ballengine
-# The same for another computer, optimized, static and stripped (the release's for the Pi, tramper-build.yml):
-#   make ball-engine ENGINE_CC="python3 -m ziglang cc -target aarch64-linux-musl" ENGINE_OUT=out/ball-engine-aarch64
-ENGINE_CC  ?= $(CC)
-ENGINE_OUT ?= out/ball-engine
-ball-engine: ballEngine.c $(UIDEPS) sim/ui_sim_ball.h $(CORE)/ballistics/compass.c $(CORE)/ui/ui_svc_compass.c
-	@mkdir -p $(dir $(ENGINE_OUT))
-	$(ENGINE_CC) $(filter-out -g,$(UIFLAGS)) $(ENGINE_FLAGS) -O2 -static -s -o $(ENGINE_OUT) ballEngine.c $(ENGINE_SRC)
-.PHONY: ball-engine
 
 # SSTV receive (core/sstv, docs/spec/sstv.md): every mode from a transmitter written from the specifications, clean,
 # with the sender's clock off, noise, odd levels; a bad header, noise alone, a picture cut off. libm for the transmitter

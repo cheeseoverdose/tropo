@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // What the UI needs from packages it doesn't own, as thin calls. ui_svc_stub.c defines every one weakly with a
 // harmless "not in this build" behavior, so the UI builds and runs alone; the owning package defines the real one
 // (a strong definition replaces the weak one at link time). docs/spec/ui.md lists who owns what.
@@ -201,18 +202,10 @@ bool ui_svc_t3_cli(uint32_t gw, char *out, size_t len);
 
 // --- Beeps (radio-features): the radio sounds key beeps only when its key_beep setting is on ---
 typedef enum { UI_BEEP_KEY, UI_BEEP_ERROR, UI_BEEP_MESSAGE, UI_BEEP_BATTERY_LOW, UI_BEEP_CALL_ALERT, UI_BEEP_BOOT,
-	UI_BEEP_SHOT, UI_BEEP_GONG, UI_BEEP_GONG_BIG, UI_BEEP_SPRAY, UI_BEEP_MENU, UI_BEEP_BACK } ui_beep_t;
+	UI_BEEP_MENU, UI_BEEP_BACK } ui_beep_t;
 void ui_svc_beep(uint8_t beep);
 // The same at gain percent (1..100) of the level, delay_ms from now (0: now): a sound heard from afar
 void ui_svc_beep_gain(uint8_t beep, uint8_t gain, uint32_t delay_ms);
-#if CONFIG_BALLISTICS
-// The hunter's calculator's profile (ui_ballistics.c), a record of the codeplug's settings area
-// (CODEPLUG_KEY_BALLISTICS): its length read into buf (0: none stored), and a write as a storage job (false: busy or
-// failed to start: try again later)
-#define UI_BALL_REC_MAX	160u	// the record's longest
-uint16_t ui_svc_ballistics_load(uint8_t *buf, uint16_t max);
-bool ui_svc_ballistics_save(const uint8_t *buf, uint16_t len);
-#endif
 // --- Vibration (radio-features 4.1): a pattern on the board's motor; the UI asks only when Settings > Sound >
 // Vibrate is on. Weak no-op without CONFIG_VIBRATE ---
 typedef enum { UI_VIBE_MESSAGE, UI_VIBE_CALL, UI_VIBE_EMERGENCY } ui_vibe_t;
@@ -251,7 +244,7 @@ bool ui_svc_call_alert(uint32_t id);
 enum { UI_ARS_OFF, UI_ARS_REGISTERING, UI_ARS_REGISTERED, UI_ARS_REFUSED, UI_ARS_NO_ANSWER };
 uint8_t ui_svc_ars_state(void);
 // Data mode is on: a computer on the cable sends and gets datagrams over DMR data through the radio
-// (CONFIG_HOST_DGRAM, host-dgram.md)
+// (CONFIG_HOST_DGRAM, host-dgram.md), or messages and files over the 70 cm link (CONFIG_TROPO_LINK, link-data.md)
 bool ui_svc_data_mode(void);
 
 // --- Location ---
@@ -268,8 +261,8 @@ typedef struct {
 	uint32_t utc_hms;	// hhmmss, 0xFFFFFFFF unknown
 } ui_position_t;
 bool ui_svc_position(ui_position_t *out);	// false: no GPS on this radio (or off)
-// The air where the radio is (core/weather, ui_svc_weather.c; docs/spec/weather.md), for the ballistic calculator,
-// Home and Tools > Weather: the instrument's on the host port while it is taken and fresh, else the nearest APRS
+// The air where the radio is (core/weather, ui_svc_weather.c; docs/spec/weather.md), for Home and the Weather
+// screen: the instrument's on the host port while it is taken and fresh, else the nearest APRS
 // station's the settings take. False: no fresh reading, or not in this build
 enum { UI_WX_HOST = 1, UI_WX_APRS = 2 };
 typedef struct {
@@ -289,46 +282,6 @@ typedef struct {
 	uint16_t bearing;	// UI_WX_APRS: which way, degrees 0..359 (with the distance)
 } ui_weather_t;
 bool ui_svc_weather(ui_weather_t *out);
-// A compass on the host port (core/ballistics/compass.h, ui_svc_compass.c; docs/spec/ballistics.md 7.2), for the
-// calculator's Coriolis bearing. False: no fresh heading, or not in this build
-typedef struct {
-	uint16_t deg10;		// 0.1 degree, 0..3599
-	bool true_north;	// from true north; else magnetic (the navigation's variation makes it true)
-	uint32_t serial;	// moves with every heading
-} ui_compass_t;
-bool ui_svc_compass(ui_compass_t *out);
-// An aim on the host port, a phone's (the Pi's Sight page) or a rangefinder's (docs/spec/ballistics.md 7.3): the
-// newest since the radio started, for the calculator's typed bearing, incline and range. False: none, or not in this
-// build
-typedef struct {
-	bool rangefinder;	// a rangefinder's; else a phone's
-	bool bearing;		// a bearing came ...
-	uint16_t deg10;		// ... 0.1 degree, 0..3599
-	bool true_north;	// ... from true north; else magnetic
-	bool incline;		// an incline came ...
-	int16_t incl10;		// ... 0.1 degree, up positive
-	uint16_t range_m;	// the range along the line of sight, m (0: none came)
-	uint32_t serial;	// moves with every new aim
-} ui_aim_t;
-bool ui_svc_aim(ui_aim_t *out);
-// A setting of the calculator's profile from the host port (the Pi's settings page; docs/spec/ballistics.md 7.4), or an
-// operation on its saved profiles (4.2), in the order they came: the oldest not taken yet, taken. False: none, or not in
-// this build
-#define UI_BALL_SLOTS		8	// the saved profiles (docs/spec/ballistics.md 4.2)
-#define UI_BALL_NAME_MAX	16	// ... a name's characters at most
-typedef struct {
-	uint8_t op;		// 0: a setting; 'S', 'L', 'R', 'D': save into, load, rename, delete a saved profile
-	uint8_t index;		// a setting's: the profile value's index (BP_*); an operation's: the slot, 1-8 (0: a free one)
-	int16_t value;		// a setting's: as stored
-	char name[UI_BALL_NAME_MAX + 1];	// an operation's name ("" none)
-} ui_ball_set_t;
-bool ui_svc_ball_set(ui_ball_set_t *out);
-// The calculator's saved profile slot (0-7: key CODEPLUG_KEY_BALL_BOOK + slot): its record read into buf (its length;
-// 0: none saved), or written by the housekeeping task (len 0: removed; false when a write can't start now: again
-// later). The serial moves whenever the codeplug's settings may read differently: a write landed, a codeplug written
-uint16_t ui_svc_ball_book_load(uint8_t slot, uint8_t *buf, uint16_t max);
-bool ui_svc_ball_book_save(uint8_t slot, const uint8_t *buf, uint16_t len);
-uint8_t ui_svc_ball_book_serial(void);
 #if CONFIG_GPS && CONFIG_POSITION && CONFIG_SATELLITE_TLE
 bool ui_svc_position_save_gps(void);	// save the current fresh board fix as the fixed-position fallback
 #endif

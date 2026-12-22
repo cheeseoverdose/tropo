@@ -3,8 +3,9 @@
 
 # Weather
 
-The air where the radio is (temperature, station pressure, humidity, dew point, wind), for the ballistic calculator
-([ballistics.md](ballistics.md) 7), Home, Tools > Weather and APRS ([aprs.md](aprs.md)). It comes from a weather
+The air where the radio is (temperature, station pressure, humidity, dew point, wind), for Home, the Weather screen
+and APRS ([aprs.md](aprs.md)): the reading in our beacons' comment, or the radio as an APRS weather station. It comes
+from a weather
 instrument on the host port, or from the weather reports of APRS stations the radio hears. Built with
 `CONFIG_WEATHER`, which needs `CONFIG_APRS` and `CONFIG_HOSTLINK`: the instrument's lines come in through the APRS host
 protocol (`core/aprs/aprs_host.c`), the stations' reports through APRS receive. Code: `core/weather/` (the readings and
@@ -34,8 +35,8 @@ callsign's stations at any distance (a home station of ours). Nearest by the dis
 (`position_fix`: GPS, host or fixed) to the station's; one of ours whose place isn't known comes after every one whose
 place is, and among those the newest report first; without a position of the radio, ours alone, the newest. `weather_local` gives the instrument's alone: what our beacons send (4).
 
-The pressure is the station pressure: the air's pressure where the radio is, what a ballistic solver wants (the air's
-density at the rifle). The instrument's barometer reads it. An APRS station sends the sea level pressure: brought to
+The pressure is the station pressure: the air's pressure where the radio is. The instrument's barometer reads it. An
+APRS station sends the sea level pressure: brought to
 the radio's height through the standard atmosphere (`weather_station`, the inverse of 4.3), or to the station's own
 height when the radio's isn't known; with neither there is no station pressure, only the sea level one. APRS reduces
 the instrument's to sea level (4.3).
@@ -67,13 +68,11 @@ any talker, with its checksum (a line without one or with a wrong one is not tak
 Numbers are rounded half away from zero to the model's tenths. A field whose unit letter is another one, whose number is
 malformed, or whose value is out of range is unknown: pressure 300.0 to 1100.0 hPa, temperatures -60.0 to 70.0 °C,
 humidity 0 to 100 %, direction 0 to 360, speed under 100 m/s (200 knots). A sentence with neither a temperature nor a
-pressure in it changes nothing. A heading sentence (`HDT`, `HDG`, `HDM`) is the hunter's calculator's compass's, `PTNBA`
-an aim for it, a phone's or a rangefinder's, and `PTNBS` a setting of its profile ([ballistics.md](ballistics.md) 7.2,
-7.3, 7.4). Any other `$` line is the position's, as before (it is taken only with KISS on).
+pressure in it changes nothing. Any other `$` line is the position's, as before (it is taken only with KISS on).
 
 **The port with KISS off.** The instrument needs no setting: with `CONFIG_WEATHER` the TNC protocol claims a `$` line
-with Tools > APRS > KISS on USB off too ([aprs.md](aprs.md) 9). With KISS off the port takes weather, heading, aim and
-setting sentences only: a position sentence is dropped, and bytes outside `$` lines (a KISS frame) are dropped without
+with Tools > APRS > KISS on USB off too ([aprs.md](aprs.md) 9). With KISS off the port takes weather sentences only:
+a position sentence is dropped, and bytes outside `$` lines (a KISS frame) are dropped without
 being decoded or tracked, so a stray 0xC0 on the line can't hold the port in a frame the instrument never closes. With
 KISS off the radio also sends nothing on the port: nothing goes to the host from APRS (`host_emit`), and the host link's
 TNC mode answers nothing. That matters on a radio whose PTT shares the host's line into the radio: a radio that starts
@@ -128,40 +127,24 @@ old from a station (`HW_OLD_APRS_S`), turns the rows to the warning color with i
 at 10 minutes (the station's at 30) they go, or the next source's take their place. `ui_weather_t.baro_hpa10` carries
 the sea level pressure (`ui_svc_weather`, with `position_fix`).
 
-### 3.2 Calculator
+### 3.2 The Weather screen
 
-The calculator's weather page ([ballistics.md](ballistics.md) 7) starts with five rows:
+The reading and its sources (`core/ui/ui_weather.c`, `SCR_WEATHER`): in Tools with no digit; a build without the Zones
+list (`CONFIG_ZONE_LIST`) has it on the main menu instead, as its 4, and not in Tools. A row for each value the
+reading has, Temperature, Humidity, Dew point, Baro (sea level), Station pressure (where the radio is), Wind ("SW 1.8
+m/s"), then **From** (Cable, or the station's call with how far and which way, "ZL1ABC-13 4.2 km NE", the call alone
+where that doesn't fit) and **Updated** (its age, in the warning color at Home's ages, 3.1). Without a reading, one
+dim row: "No weather reading". It draws again with each reading and as the age moves.
 
-- **Weather from**: Sensor (the default) or Typed. Part of the calculator's profile, saved with it. With Sensor and a
-  reading the value names its source: Cable (the instrument on the programming cable) or the APRS station's call.
-- What the reading says, as the row's whole text: "22.6° 59% 1012hPa" (the station pressure), each part only when
-  known, or "No reading". Under Weather from it needs no name, and with one it wouldn't fit a row. Dimmed while the
-  weather is typed. OK does nothing.
+Under them, always, the two sources' rows, which OK steps on:
+
 - **Cable weather**: On (the default) or Off, the instrument's readings taken (5).
 - **APRS weather**: All (the default), our callsign (shown as it is set, without the SSID: any SSID of ours counts;
   "Mine" without a callsign), or Off (5).
 
-The last two are the radio's settings, not the profile's: Home, Tools > Weather and the beacons go by them too. OK
-steps each on. Whether our beacons send the reading is the APRS page's alone (4).
-
-With Sensor and a reading, its temperature, pressure and humidity replace the typed temperature, pressure or altitude,
-and humidity, each when it is known; the typed rows it replaces are dimmed and keep their values, used again without a
-reading. The station pressure stands for both of the typed pressure's sources (Station and Altitude). The values are
-held to the solver's range (-40 to 60 °C, 300 to 1100 hPa). The main page's Weather row then reads "Cable, 22.6°C" or
-"ZL1ABC-13, 15.0°C".
-
-A new reading, a reading going stale, or a change of the sources solves the calculator's pages again (the main page,
-the dope chart) without saving anything: the profile didn't change.
-
-### 3.3 Tools > Weather
-
-The reading alone (`core/ui/ui_weather.c`, `SCR_WEATHER`), after Ballistics in Tools with no digit. A build without
-the Zones list (`CONFIG_ZONE_LIST`) has it on the main menu instead, as its 4, and not in Tools. A row for each
-value it has, Temperature, Humidity, Dew point, Baro (sea level), Station pressure (where the radio is), Wind ("SW
-1.8 m/s"), then **From** (Cable, or the station's call with how far and which way, "ZL1ABC-13 4.2 km NE", the call alone
-where that doesn't fit) and **Updated** (its age, in the warning color at Home's ages, 3.1). "No weather reading"
-without one. Nothing to change: the sources are the calculator's (3.2). It draws again with each reading and as the
-age moves.
+They are the radio's settings: Home and the beacons go by them too. A source's row keeps the focus when the rows
+above it come and go (a reading arrived, a source was switched off). Whether our beacons send the reading is the APRS
+page's alone (4).
 
 ## 4. APRS
 
@@ -226,7 +209,7 @@ end. The height is the position's: the fixed position's height, or the GPS's; wi
 
 `settings_t.aprs_wx` (offset 407, [settings-store.md](settings-store.md)): 0 Comment, 1 Off, 2 WX station
 (`SETTINGS_APRS_WX_*`). A record from before reads 0, Comment. Saved with the rest of APRS's settings
-([aprs.md](aprs.md) 11). The calculator's Weather from is in its profile, not here.
+([aprs.md](aprs.md) 11).
 
 `settings_t.wx_src` (offset 412): which readings the radio takes, `aprs_cfg_t.wx_host` and `wx_heard`. Bit 0
 (`SETTINGS_WX_NO_HOST`) set: not the instrument's (Cable weather Off). Bits 1-2: APRS stations' weather, 0 any
@@ -243,4 +226,4 @@ callsign (`weather_set_sources`, from `aprs_wx_sources`) whenever either changes
 | `tests/host/weatherTest.c` | MDA sentences: bars and inches, signs, units, ranges, checksums, talkers; freshness across the clock's wrap; the serial; the sea level reduction against the formula from -500 to 6000 m, and back (`weather_station`); the sources: the instrument first while fresh and taken, then the nearest APRS station, Off, our callsign's with any SSID, the serial with the settings; the nearest, unknown places, the newest; the station pressure at our height, the station's, neither; the station table |
 | `tests/host/aprsTest.c` `test_weather_build`, `test_weather_parse` | The report's format against APRS101's example, the unknowns, signs and limits; the comment text, cut. Heard reports: positionless, with a position and `DDD/SSS`, timestamped, compressed, our own read back, comments with and without a height, what isn't weather; the fuzz reads them too |
 | `tests/host/aprsRadioTest.c` (`aprsRadioTestWx`, built with `CONFIG_WEATHER`) | The port with KISS off: a weather line taken, a position line not; the beacon's comment, with and without a height, Off, a stale reading; the setting stored; the setting over the debug link (APRS SET field 27: each value saved and in the `aprs_set` view, one out of range refused); the weather station's reports: not before 3 minutes still, every 5 minutes, after the beacon in the same transmission, none without a reading, the beacon as the report with SSID 13; heard reports: the nearest station's used, the instrument's first, Cable weather Off (and no weather in our beacons), our callsign's, a callsign change, Off, stored and reloaded, an older record's defaults, our own report coming back, a radio's comment |
-| `tests/host/uiFlowTest.c` | The APRS page's Send weather row; the calculator's reading row with and without a reading, the main page's Weather row, typed weather, the sources' rows and what each setting gives; Home's weather rows over the GPS's, alone with the station pressure, an old reading's age, under the last call, none without a reading, an APRS station's with its call; Tools > Weather with the instrument's, a station's, both, none |
+| `tests/host/uiFlowTest.c` | The APRS page's Send weather row; the Weather screen with and without a reading, its two sources' rows, what OK does on each and what each setting gives; Home's weather rows over the GPS's, alone with the station pressure, an old reading's age, under the last call, none without a reading, an APRS station's with its call; Tools > Weather with the instrument's, a station's, both, none |

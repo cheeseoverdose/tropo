@@ -181,11 +181,9 @@ is `tools/bringup.py list --radio <id>`.
 | `audio_probe` | not written | off | not written | not written | not written | off | off | not written |
 | `sstv` | not recorded | off | off | off | off | off | off | off |
 | `packet` | not recorded | off | off | off | off | off | off | off |
-| `ballistics` | not recorded | off | off | off | off | off | off | off |
-| `ball_profiles` | not recorded | off | off | off | off | off | off | off |
 | `host_voice` | not recorded | off | off | off | off | off | off | off |
 | `host_dgram` | not recorded | off | off | off | off | off | off | off |
-| `kerchunk_link` | not recorded | off | off | off | off | off | off | off |
+| `tropo_link` | not recorded | off | off | off | off | off | off | off |
 <!-- end generated -->
 
 What the records don't hold yet: limits and known problems from the bring-up pages.
@@ -337,16 +335,12 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `DSTAR` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `AIR_RAW` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `MBE2400` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
-| `BALLISTICS` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
-| `BALLISTICS_SIM` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
-| `BALLISTICS_SHOTGUN` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
-| `BALL_PROFILES` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `WEATHER` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `SSTV` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `PACKET` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `HOST_VOICE` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `HOST_DGRAM` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
-| `KERCHUNK_LINK` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
+| `TROPO_LINK` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | Voltage reading (board, no switch) | Battery | Battery | Battery | None | Battery | Battery | Supply | Battery |
 | Clock kept through power-off (board, no switch) | Yes | ? | Yes | ? | ? | ? | ? | No (only while on) |
 <!-- end generated -->
@@ -459,7 +453,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | DMR ID database over TFTP (`iddb.bin`, combined `codeplug.bin`) | `TFTP_IDDB` | 2,096 | 2,036 | Follows `TFTP` |
 | Compact DMR ID database (format C) read beside format N | `IDDB_COMPACT` | 848 | 1,028 | Follows `DMR` ([iddb-compact.md](spec/iddb-compact.md)) |
 | SNMP v2c agent and traps (USB and over the air) | `SNMP` | 7,824 | 7,728 |  |
-| PPP on the serial host port (IPv4 into the gateway) | `NET_PPP` | 5,308* | 4,832* | Interop tested with pppd; checked on the DB25-D PRO and the DM-1801 Pro (`docs/spec/ppp.md` 8). DM-32: its only IP link, with the gateway and every service; on in Tramper Nav Basic with the gateway alone, the services on it off (Whole images, DM-32UV) |
+| PPP on the serial host port (IPv4 into the gateway) | `NET_PPP` | 5,308* | 4,832* | Interop tested with pppd; checked on the DB25-D PRO and the DM-1801 Pro (`docs/spec/ppp.md` 8). DM-32: its only IP link, with the gateway and every service; on in Tropo with the gateway alone, the services on it off (Whole images, DM-32UV) |
 
 ## User interface
 
@@ -467,7 +461,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 |---|---|---:|---:|---|
 | Settings menu on the radio | `UI_SETTINGS` | 13,984 | 11,000 |  |
 | Diagnostics page | `DIAG` | 4,216 | 4,556 |  |
-| Satellite TLE catalog, pass prediction and Doppler compensation | `SATELLITE_TLE` | 28,184 | 27,724 | Needs `DEBUGLINK`. RAM: 1,280 B on DM-1701 (656 B linked, 624 B from the existing heap), 1,272 B on MD-380 (648 B linked, 624 B heap), and 1,264 B on DM-32UV (656 B linked, 608 B heap). Heap figures include allocation overhead and are already reserved in linked RAM. The DM-1701 and MD-UV380 maximal builds keep it on; the MD-9600 maximal build leaves it off to fit app flash. Default builds keep it on but the DM-32UV's, which leaves it off for Tramper Nav Basic's tools ([satellite.md](spec/satellite.md)). |
+| Satellite TLE catalog, pass prediction and Doppler compensation | `SATELLITE_TLE` | 28,184 | 27,724 | Needs `DEBUGLINK`. RAM: 1,280 B on DM-1701 (656 B linked, 624 B from the existing heap), 1,272 B on MD-380 (648 B linked, 624 B heap), and 1,264 B on DM-32UV (656 B linked, 608 B heap). Heap figures include allocation overhead and are already reserved in linked RAM. The DM-1701 and MD-UV380 maximal builds keep it on; the MD-9600 maximal build leaves it off to fit app flash. Default builds keep it on but the DM-32UV's, which leaves it off for Tropo's tools ([satellite.md](spec/satellite.md)). |
 | Support info on About and the debug link (build source, chips, image hash) | `SUPPORT_INFO` | 3,016 | 2,572 | About 515 bytes of RAM, most of it About's longer text. Read only when About opens or a host asks ([support-info.md](spec/support-info.md)) |
 | Backlight test pages | `BACKLIGHT_TEST` | 1,320* | 1,196* | Off by default; bench work ([backlight-curve.md](testing/backlight-curve.md)) |
 | Color screen settings (theme, highlight color, filled status bar) | `UI_COLOR` | 1,088 | 1,040 | Off on the DM-1801 Pro (monochrome screen) |
@@ -527,12 +521,11 @@ and the hotspot off. Until every codec window moved into sector 11 it was 475,13
 
 The DM-32UV has 880 KB of code space, so RAM limits it: 165,612 bytes above the stock codec's RAM window and 27,868
 below it (RAM_LO). Its network is PPP on the programming cable (`NET_PPP`), with the IP gateway and every service,
-`TCP_CONNS=3`. Tramper Nav Basic keeps PPP and the gateway but leaves the services on them off, with DMR trunking, the
-hotspot and the satellite predictor, to make room for navigation and the ballistics calculator, and leaves them out of
+`TCP_CONNS=3`. Tropo keeps PPP and the gateway but leaves the services on them off, with DMR trunking, the
+hotspot and the satellite predictor, to make room for navigation and its map, and leaves them out of
 the radio's maximal build too (`boards/dm32/config.mk`); the figures below are from before that. It sets the night2
 theme and its Home aside as well (`NIGHT2`, about 6.5 KB; the maximal build keeps them). Its default image leaves
-about 13 KB of the code space and 35 KB of main RAM free (`tools/ci.sh` prints both), so there the code space runs out
-first. It fits because the state the core marks `RFOUNDRY_CPU_RAM` lives
+about 54 KB of the code space and 45 KB of RAM free (`tools/ci.sh` prints both). It fits because the state the core marks `RFOUNDRY_CPU_RAM` lives
 in RAM_LO ([hardware-dm32.md](spec/hardware-dm32.md) 17.1). Measured with csky-elf GCC 14 (bytes of the image, RAM
 of the linker's regions; the RTOS heap, 40 KB with every task stack, is inside the used part):
 

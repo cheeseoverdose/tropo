@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 The Tropo Authors
 // Host simulator for the UI (docs/spec/ui.md 7): the real core/ui code against a simulated board (any display
 // geometry, any of the reference key maps), radio core, codeplug (the usability-test codeplug) and the services of
 // other packages. Key sequences are scripts of logical actions; screens are saved as PNG.
@@ -88,7 +89,6 @@ typedef struct {
 	uint8_t last_beep;		// ui_beep_t of the last one
 	uint8_t beep_gain;		// the gain of the last ui_svc_beep_gain, percent
 	uint32_t beep_delay_ms;		// ... and its delay
-	uint32_t ball_saves;		// the hunter's calculator's profile written
 	uint32_t vibes;			// vibrations asked of the radio (any pattern)
 	uint8_t last_vibe;		// ui_vibe_t of the last one
 	uint32_t tot_s;		// settings handed to the radio core (ui_svc_apply)

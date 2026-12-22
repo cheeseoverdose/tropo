@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 The Tramper Nav Basic Authors -->
+<!-- Copyright (c) 2026 The Tropo Authors -->
 
 # USB debug link
 
@@ -126,7 +127,7 @@ All multi-byte numbers are little endian. Text is ASCII, lines end with `\n`.
 | `0x2B` | PKT | operation u8 + arguments (3.33); `CONFIG_PACKET` builds, else status 4 | packet mode's state, the frames heard, the APRS messages, or none (3.33) |
 | `0x2C` | VOICE | operation u8 + arguments (3.34); `CONFIG_HOST_VOICE` builds, else status 4 | the recording's state and the channel's, the stream, or none (3.34) |
 | `0x2D` | DGRAM | operation u8 + arguments (3.35); `CONFIG_HOST_DGRAM` builds, else status 4 | data mode's state, the datagrams heard and how ours ended, or none (3.35) |
-| `0x2E` | BALL | operation u8 + arguments (3.36); a build with the calculator's host port sentences (`CONFIG_BALLISTICS` and `CONFIG_WEATHER`), else status 4 | the calculator as it is now, or the dope chart's rows (3.36) |
+| `0x2F` | LINK | operation u8 + arguments (3.36); `CONFIG_TROPO_LINK` builds, else status 4 | the link's data mode's state, the records heard, how a burst was taken, or none (3.36). `0x2E` is not used here |
 
 ### 3.1 VERSION
 
@@ -180,10 +181,8 @@ does `features=`, and a build without the debug link sends them too, from the st
 ([stub-entry.md](stub-entry.md) 2).
 
 When enabled, `SATELLITE_TLE` is included in `features=`. The web flasher also probes the satellite `INFO` operation
-so it can recognize older builds that do not report this feature. `BALL_AIM` says the hunter's calculator takes a
-compass's heading and an aim (a phone's or a rangefinder's) on the host port ([ballistics.md](ballistics.md) 7.2,
-7.3), `BALL_SET` a setting of its profile (7.4) and `BALL_LIVE` the calculator as it is now (BALL, 3.36): all in a
-build with `CONFIG_BALLISTICS` and `CONFIG_WEATHER`.
+so it can recognize older builds that do not report this feature. `LINK_DATA` says the build has the Tropo link's
+data mode for a computer on the cable (LINK, 3.36): a build with `CONFIG_TROPO_LINK`.
 
 `codec=` is the board's own check of the codec in flash, the same one that decides whether DMR voice runs: a
 profile id (`<profile>-s11` on an STM32F4 radio: the descriptor is valid and the signature word and the CRC-32 of
@@ -368,8 +367,8 @@ short. View 5: the `cps.*` and `cpsf.*` keys moved from `storage` to `cps` (27),
 | 10 | `dmr_ext` | DMR extensions ([dmr-emergency.md](dmr-emergency.md), [dmr-data.md](dmr-data.md) 5.2): the ETSI forms `data.sms_format` (auto / etsi_ip / etsi / tms, the radio's setting) `data.radio_check_etsi` `data.tms_built` (`CONFIG_DMR_TMS`), ETSI IP text `data.ip_text_received data.ip_text_sent`, control station passthrough `data.pt_active data.pt_yielded` ([usb-network.md](usb-network.md) 5.2), counters `data.etsi_sms_received etsi_sms_sent etsi_responses emergency_alarms_heard emergency_alarms_received emergency_alarms_sent`; emergency `em.built em.state` (idle / alarm / hot_mic / active / failed) `em.serial em.mode` (alarm / alarm_call / call) `em.dst em.dst_private em.tries em.hot_mic_s em.etsi_fid em.rx_tone`, the newest alert `em.alert` (1 = not dismissed) `em.alert_kind` (none / alarm / call) `em.alert_src em.alert_dst em.alert_group em.alert_pending em.alert_serial`, counters `em.started failed alarms_started hot_mic_keyed alerts alerts_alarm alerts_call tones`; hotspot builds the CW ID `hs.cw_requests hs.cw_sent hs.cw_refused hs.cw_last_ms hs.cw_wpm hs.cw_active` |
 | 11 | `dmr_data_stats` | the DMR data service counters, split from `dmr_data` because both together exceed one reply: `data.rx_bursts rx_csbk rx_headers rx_blocks rx_blocks_stale rx_crc_errors rx_crc_flag_mismatch rx_packets rx_for_us rx_confirmed sms_received sms_duplicates sms_sent sms_acked sms_failed tms_acks_sent responses_sent csbk_answers_sent call_alerts_received radio_checks_received call_alerts_sent call_alerts_acked radio_checks_sent radio_checks_answered ars_sent ars_acks lrrp_requests lrrp_answers lrrp_no_fix tx_lists tx_ok tx_failed tx_gave_up tx_last_error` |
 | 12 | `roam` | DMR repeater roaming ([dmr-roaming.md](dmr-roaming.md) 6.3): `roam.built roam.zone_on roam.state` (off / watch / search / survey / locked) `roam.why roam.pending` (none / weak / tx_fail / manual / check / stale) `roam.blocked` (none / mode / hotspot / scan / tx / call / reply / quiet / override / emergency) `roam.sites roam.site roam.home roam.channel roam.rssi_dbm roam.weak`, counters `roam.searches roams stays aborts probes triggers`, `site.<i>=<channel>:<rssi>` per site (rssi 0 = not measured), the survey `roam.visit` (site being visited, -1 at home) `roam.win_conf` (0 no beacon schedule, 1..3) `roam.win_next_ms` (to the next beacon window, -1 unknown) `roam.confirm` (a confirm visit is pending), counters `roam.surveys visits cuts beacons confirms`, `surv.<i>=<dbm>:<age_s>:<phase_ms>:<fresh>` per site (dbm 0 = never surveyed, age and phase -1 = unknown), the settings `set.roam_rssi_dbm set.roam_hyst_db set.roam_probe` (passive / wake) `set.roam_check_s set.roam_beacon_s set.roam_beacon_len_s set.roam_survey` (off / sync / site) `set.rpt_beacon`. Built without roaming: `roam.built=0` |
-| 13 | `aprs` | APRS ([aprs.md](aprs.md) 13): `aprs.built aprs.afsk_built aprs.dmr_built aprs.rx_built aprs.igate_built aprs.call` (with SSID, empty = none) `aprs.block` (ok / no_call / no_freq / not_amateur / no_position / no_afsk / busy: why RF can't send) `aprs.freq_hz aprs.pos_src` (none / gps / host / fixed) `aprs.pos_valid`, when valid `aprs.lat aprs.lon` (degrees, 7 decimals) `aprs.pos_age_s`, `aprs.next_s` (-1 = no time based beacon) `aprs.last_why` (none / interval / smart / turn / distance / ptt / manual / boot) `aprs.last_ms aprs.rf_active aprs.last_info`, counters `aprs.rf_sent rf_failed`, `aprs.rf_fail` (none / aborted / no_key / no_afsk / timeout: the last failure's step, [aprs.md](aprs.md) 6), counters `aprs.rf_busy dmr_sent dmr_failed rx_frames rx_bad host_in host_out host_dropped`, `aprs.txq_dropped` (frames the full RF transmit queue refused, from any source; [aprs.md](aprs.md) 6), counters `aprs.igated is_to_rf digi_sent`, `aprs.stations messages msg_pending msg_tries msg_acked`, `aprs.rx_listening` (the receive path runs: on the APRS frequency in FM with receive on, [aprs.md](aprs.md) 5.3), RX builds `aprs.rx_peak` (largest sample since the path started: 0 = only silence) `rx_bits` (tone decisions) `rx_hdlc_frames rx_fcs_errors rx_aborts` (the HDLC decoder's) `rx_start_fails` (starts the board's receive path refused, or a receive rate over the build's `AFSK_RATE_MAX`; tried again 1 s later), CONFIG_KERCHUNK_LINK builds `aprs.link_rx` (the receive path runs the Kerchunk link's modem) and counters `aprs.link_headers link_blocks link_bad link_frames link_sent` ([kerchunk-link.md](kerchunk-link.md) 5), `aprs.msg_from msg_text` (the newest received message, when there is one), `aprs.tx_power` (the power level an APRS RF transmission keys at: the radio's current one, `power` in `core`). Built without APRS: `aprs.built=0`. Then, in every build with a position service, the `pos.*` keys ([position.md](position.md) 7); without one `pos.built=0` |
-| 14 | `aprs_set` | the APRS settings, split from `aprs` for the reply size: `aprs.built`, `aprs.tocall` (the destination our frames carry, [aprs.md](aprs.md) 4.2), `set.aprs_tx aprs_region aprs_ssid aprs_symbol aprs_path aprs_interval_s aprs_smart aprs_distance_m aprs_after_ptt aprs_boot aprs_level aprs_txdelay aprs_via` (rf / dmr / both) `aprs_dmr_dst aprs_dmr_udt aprs_pos_src aprs_kiss aprs_rx aprs_igate aprs_igate_tx aprs_digi aprs_dmr_gps aprs_to_is aprs_mute aprs_power`, `set.aprs_wx` (CONFIG_WEATHER builds: the APRS SET field 27's value), `set.aprs_link aprs_link_hz` (CONFIG_KERCHUNK_LINK builds: fields 28 and 29, APRS on the Kerchunk link and its channel, [kerchunk-link.md](kerchunk-link.md)), then the position settings and the board GPS receiver's `pos.gps_present pos.gps_on pos.gps_nmea pos.gps_baud` ([position.md](position.md) 7) |
+| 13 | `aprs` | APRS ([aprs.md](aprs.md) 13): `aprs.built aprs.afsk_built aprs.dmr_built aprs.rx_built aprs.igate_built aprs.call` (with SSID, empty = none) `aprs.block` (ok / no_call / no_freq / not_amateur / no_position / no_afsk / busy: why RF can't send) `aprs.freq_hz aprs.pos_src` (none / gps / host / fixed) `aprs.pos_valid`, when valid `aprs.lat aprs.lon` (degrees, 7 decimals) `aprs.pos_age_s`, `aprs.next_s` (-1 = no time based beacon) `aprs.last_why` (none / interval / smart / turn / distance / ptt / manual / boot) `aprs.last_ms aprs.rf_active aprs.last_info`, counters `aprs.rf_sent rf_failed`, `aprs.rf_fail` (none / aborted / no_key / no_afsk / timeout: the last failure's step, [aprs.md](aprs.md) 6), counters `aprs.rf_busy dmr_sent dmr_failed rx_frames rx_bad host_in host_out host_dropped`, `aprs.txq_dropped` (frames the full RF transmit queue refused, from any source; [aprs.md](aprs.md) 6), counters `aprs.igated is_to_rf digi_sent`, `aprs.stations messages msg_pending msg_tries msg_acked`, `aprs.rx_listening` (the receive path runs: on the APRS frequency in FM with receive on, [aprs.md](aprs.md) 5.3), RX builds `aprs.rx_peak` (largest sample since the path started: 0 = only silence) `rx_bits` (tone decisions) `rx_hdlc_frames rx_fcs_errors rx_aborts` (the HDLC decoder's) `rx_start_fails` (starts the board's receive path refused, or a receive rate over the build's `AFSK_RATE_MAX`; tried again 1 s later), CONFIG_TROPO_LINK builds `aprs.link_rx` (the receive path runs the Tropo link's modem) and counters `aprs.link_headers link_blocks link_bad link_frames link_sent` ([tropo-link.md](tropo-link.md) 5), `aprs.msg_from msg_text` (the newest received message, when there is one), `aprs.tx_power` (the power level an APRS RF transmission keys at: the radio's current one, `power` in `core`). Built without APRS: `aprs.built=0`. Then, in every build with a position service, the `pos.*` keys ([position.md](position.md) 7); without one `pos.built=0` |
+| 14 | `aprs_set` | the APRS settings, split from `aprs` for the reply size: `aprs.built`, `aprs.tocall` (the destination our frames carry, [aprs.md](aprs.md) 4.2), `set.aprs_tx aprs_region aprs_ssid aprs_symbol aprs_path aprs_interval_s aprs_smart aprs_distance_m aprs_after_ptt aprs_boot aprs_level aprs_txdelay aprs_via` (rf / dmr / both) `aprs_dmr_dst aprs_dmr_udt aprs_pos_src aprs_kiss aprs_rx aprs_igate aprs_igate_tx aprs_digi aprs_dmr_gps aprs_to_is aprs_mute aprs_power`, `set.aprs_wx` (CONFIG_WEATHER builds: the APRS SET field 27's value), `set.aprs_link aprs_link_hz` (CONFIG_TROPO_LINK builds: fields 28 and 29, APRS on the Tropo link and its channel, [tropo-link.md](tropo-link.md)), then the position settings and the board GPS receiver's `pos.gps_present pos.gps_on pos.gps_nmea pos.gps_baud` ([position.md](position.md) 7) |
 | 15 | `dmr_ip` | IP packets over DMR ([dmr-data.md](dmr-data.md) 12.5): `ip.built ip.compress_built ip.confirmed_built`, the settings `ip.compress` (off / auto / all) `ip.confirmed` (off / rules / all) `ip.tries ip.rule0 ip.rule1` (none, `id:N` or `port:N`) `ip.gateway_id` (the off-net route's DMR ID, 0 none), the gateway packet in the service `ip.busy ip.result` (idle / ok / failed ...), compression `ip.sap3 ip.sap4 ip.octets_saved ip.blocks_saved`, the gateway's packets `ip.packets ip.sent ip.failed`, confirmed `ip.cnf ip.cnf_tx ip.cnf_retries ip.cnf_acks ip.cnf_sacks ip.cnf_nacks ip.cnf_resyncs ip.cnf_timeouts ip.cnf_failed ip.cnf_too_long ip.cnf_other ip.cnf_other_last` (responses to us that didn't answer ours, the last packed as in [dmr-data.md](dmr-data.md) 12.5), confirmed data to us `ip.rx_sacks_sent ip.rx_nacks_sent ip.rx_duplicates ip.rx_crc9_mismatch`. Built without the data features: `ip.built=0` |
 | 16 | `net` | the radio's own services on the USB network link: with TCP (`tcp-services.md`) `tcp.open tcp.segs_in tcp.segs_out tcp.retransmits tcp.rst_out tcp.bad_checksum tcp.accepted tcp.refused tcp.no_slot tcp.timeouts` and the TCP services' keys, `net.link_up` and the netif counters; `net.built=0` without any of them (mDNS and TFTP moved to section 25 in view version 4) |
 | 17 | `snmp` | the SNMP agent ([snmp.md](snmp.md) 7): `snmp.built snmp.flags snmp.write_set snmp.trap_port`, counters `snmp.rf_requests rf_answers rf_dropped traps_usb traps_rf traps_dropped` (the protocol counters and the other settings: the MIB). Built without the agent: `snmp.built=0` |
@@ -1310,29 +1309,35 @@ cable's line is its PTT too: [gotchas.md](gotchas.md) 16.5), and the radio never
 `tests/host/hostDgramTest.c` and `tests/host/radioCoreTest.c` (the `radioCoreTestDgram` build) check every
 operation, the second against the radio core.
 
-### 3.36 BALL
+### 3.36 LINK
 
-The hunter's calculator as it is now, for a computer on the cable that shows it and changes it (the Pi's settings
-page; [ballistics.md](ballistics.md) 7.5): its profile's values, the solution and Coriolis's effect as the radio shows
-them, the weather sensor's reading, the dope chart's rows. Asking keeps the radio working them out for 5 s
-(`BALL_LIVE_WATCH_MS`), on any screen: a computer that shows them asks at least that often. Read only: a change comes
-as a sentence on the host port ([ballistics.md](ballistics.md) 7.4). Little endian.
+The Tropo link's data mode for a computer on the cable ([link-data.md](link-data.md)): with it on, the radio takes the
+DATA bursts sent to its callsign on the link's channel, acknowledges each at once, and keeps for the computer every
+speed header it hears and those bursts' blocks; the computer's own bursts go out through it. Little endian.
 
 | Operation | Request after the operation | Reply after the status |
 |---|---|---|
-| 1 STATE | wants u8 (1: the chart, 2: Coriolis's effect), then optionally the serial u32 and flags u8 the computer has | version u8 (2), serial u32, flags u8, the scope's unit u8 (0 mil, 1 MOA), count u8, book u8; unless the computer has this serial and these flags already: count values (int16, the profile's in record order, [ballistics.md](ballistics.md) 4), then the solution, the effect and the sensor's reading, each a length u8 and its text (the radio's characters: the degree sign is 0xB0) |
-| 2 ROWS | wants u8 (optional; the chart is wanted anyway) | serial u32, flags u8, unit u8, rows u8, then each row 16 bytes: the range u16 (bit 15: the bullet got there), up and the wind (int32, microradians: up +, right +), fps u16, ft-lb u16, the time of flight u16 (ms) |
+| 0 POLL | ask u8 (0: end data mode, 1: keep it on, 2: neither, the status alone) | version u8 (1), flags u8, the link's channel u32 (Hz), bytes of records waiting u16, how the computer's last burst ended u8 (0: none yet, 1: on the air, 2: not sent), its serial u8 (moves with each burst that ended), the blocks a burst holds u8 (4), a block's data at most u8 (100), then u32 each: headers heard, blocks heard, blocks that didn't decode, bursts and frames sent, DATA bursts taken, acknowledgements sent, records lost for want of room; then the radio's top level u8 (0, the shared level), two bytes of 0, the callsign's length u8 and the callsign |
+| 1 READ | none | records u8, then that many whole records, oldest first, as many as the reply holds ([link-data.md](link-data.md) 3): a type byte (`H` a header, `B` a block), a length byte, the record |
+| 2 PUT | offset u16, then up to 61 bytes | none: bytes of the staging area (4 slots of 112 bytes, [link-data.md](link-data.md) 5). Status 7 (refused) outside it, or while a burst waits |
+| 3 SEND | kind u8 (1 DATA, 2 UI), the burst's number u8, its flags u8, blocks u8 (1 to 4), a block's length on the air u8 (28 to 127), then the destination's characters (a callsign with its SSID, "QST" for everyone) | result u8 |
+| 4 CANCEL | none | none: the burst waiting, unless it is on the air, is dropped (it then ended "not sent") |
 
-The serial moves with every change of the profile (the radio's own, an aim, a setting from the host) and of the
-weather or the bearing in use. The book moves whenever the saved profiles ([ballistics.md](ballistics.md) 4.2) may
-read differently: a write of the codeplug's settings that landed (`codeplug_kv_serial`), so a computer that reads them
-again then (CPKV GET, 3.27) reads them as written. Version 1 had no book. The flags: 1 the profile is read (nothing else is without it: none comes before a
-computer first asks, and the next ask has it), 2 the solution is for this serial, 4 the effect is, 8 the chart is, 16
-the chart's ranges go past its 40 rows. The texts are the screens' own: the main page's solution ("Up 1.4 mil = 14
-clicks", the wind's line, the speed and energy, split by line feeds), the Coriolis page's effect, the weather page's
-reading ("22.6° 59% 1012hPa", empty without one). The radio works out the solution first and the chart and the
-effect a tick later, so a computer that asks for them reads them on its next ask. `tests/host/ballLiveTest.c` checks
-both operations; the flows (`uiFlowTest`) check what the calculator publishes.
+POLL's flags: 1 data mode on, 2 the receive path listens on the link, 4 the radio's channel is the link's (FM, its
+frequency; it holds through the radio's own transmissions there), 8 a burst of the computer's waits or is on the air,
+16 an acknowledgement of ours waits. POLL with 1 starts data mode and keeps it on for 30 s (`KLINK_DATA_KEEP_MS`): a
+computer that keeps it asks at least that often, and once it stops asking the radio is itself again and what the
+computer queued is dropped unsent. Data mode on with no memory for it reads as off: the computer asks again. The
+counters run from the radio's start; the first four are the link's for APRS too.
+
+SEND's result (`klink_send_result_t`): 0 queued, 1 data mode off, 2 bad (the kind, a destination the header can't
+carry, the block count or length, a slot that isn't a block of the link), 3 no callsign set, 4 the burst before it
+hasn't ended. A burst goes out on the link's channel as APRS's frames do, after a clear channel, and only while the
+radio sits on that channel; it ends when POLL's serial moves. A DATA burst's acknowledgement by the other station is
+an `H` record of kind 3 with the burst's number and the bitmap of the blocks that station took.
+
+The computer waits for each answer before the next request, and the radio never sends on the cable unasked.
+`tests/host/aprsRadioTest.c` (the `aprsRadioTestKlink` build) checks every operation against the radio core.
 
 ## 4. Safety
 
@@ -1353,7 +1358,10 @@ both operations; the flows (`uiFlowTest`) check what the calculator publishes.
 - SUPPORT only reads, and HASH reads at most 32 KB of program flash per request (3.29).
 - NAV only reads, but for FORGET, which deletes the track's points of a time span and nothing else (no waypoint,
   course or setting); never answered over the air (3.31, 7.3): the track is where its owner has been.
-- BALL only reads, and is never answered over the air (3.36).
+- LINK sends only bursts from our own callsign, on the link's channel, through the radio core with its transmit
+  checks: the computer's after a clear channel, one at a time, 4 blocks at most (under 5 s); the radio's own
+  acknowledgement of a burst addressed to it at once, a header alone. Data mode ends by itself 30 s after the
+  computer stops asking. Never answered over the air (3.36, 7.3).
 - SSTV sends only while Tools > SSTV is open on the radio (its user put it there), keyed through the radio core with its
   transmit checks, the channel's power and the mode's time limit; Back and PTT on the radio stop it. Never answered
   over the air (3.32, 7.3).

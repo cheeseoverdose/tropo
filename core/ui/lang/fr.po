@@ -92,7 +92,7 @@ msgctxt "ABOUT_VALUE_HWOPT_UNSET"
 msgid "not set"
 msgstr "non défini"
 
-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_ballistics.c core/ui/ui_menus.c core/ui/ui_navigate.c core/ui/ui_satellite.c core/ui/ui_screens.c core/ui/ui_sstv.c
+#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_navigate.c core/ui/ui_satellite.c core/ui/ui_screens.c core/ui/ui_sstv.c core/ui/ui_weather.c
 msgctxt "VALUE_OFF"
 msgid "Off"
 msgstr "Désactivé"
@@ -987,7 +987,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
 msgid "NMEA on USB"
 msgstr "NMEA sur USB"
 
-#: core/ui/ui_aprs.c core/ui/ui_ballistics.c core/ui/ui_menus.c core/ui/ui_navigate.c core/ui/ui_screens.c core/ui/ui_sstv.c
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_navigate.c core/ui/ui_screens.c core/ui/ui_sstv.c core/ui/ui_weather.c
 msgctxt "VALUE_ON"
 msgid "On"
 msgstr "Activé"
@@ -1111,11 +1111,6 @@ msgstr "Paquets"
 msgctxt "HINT_OK_CHOOSE_BACK"
 msgid "OK choose  Back"
 msgstr "OK choisir  Retour"
-
-#: core/ui/ui_ballistics.c core/ui/ui_menus.c core/ui/ui_navigate.c core/ui/ui_position.c
-msgctxt "VALUE_NOT_SET"
-msgid "Not set"
-msgstr "Non défini"
 
 #: core/ui/ui_dual.c core/ui/ui_screens.c
 msgctxt "HOME_CHIP_AIR_BAND_AM"
@@ -3121,6 +3116,11 @@ msgstr "USB en série"
 msgctxt "MYID_LABEL_DMR_ID"
 msgid "DMR ID"
 msgstr "ID DMR"
+
+#: core/ui/ui_menus.c core/ui/ui_navigate.c core/ui/ui_position.c
+msgctxt "VALUE_NOT_SET"
+msgid "Not set"
+msgstr "Non défini"
 
 #: core/ui/ui_menus.c
 msgctxt "MYID_LABEL_RADIO_NAME"
@@ -5766,46 +5766,6 @@ msgstr "Suivi non arrêté"
 msgctxt "SATELLITE_TOAST_STOPPED"
 msgid "Tracking stopped"
 msgstr "Suivi arrêté"
-
-#: core/ui/ui_scope.c
-msgctxt "BALL_ORGAN_GUT"
-msgid "Gut"
-msgstr "Panse"
-
-#: core/ui/ui_scope.c
-msgctxt "BALL_ORGAN_LIVER"
-msgid "Liver"
-msgstr "Foie"
-
-#: core/ui/ui_scope.c
-msgctxt "BALL_ORGAN_LUNGS"
-msgid "Lungs"
-msgstr "Poumons"
-
-#: core/ui/ui_scope.c
-msgctxt "BALL_ORGAN_HEART"
-msgid "Heart"
-msgstr "Coeur"
-
-#: core/ui/ui_scope.c
-msgctxt "BALL_ORGAN_SPINE"
-msgid "Spine"
-msgstr "Colonne"
-
-#: core/ui/ui_scope.c
-msgctxt "BALL_ORGAN_BRAIN"
-msgid "Brain"
-msgstr "Cerveau"
-
-#: core/ui/ui_scope.c
-msgctxt "BALL_ORGAN_SHOULDER"
-msgid "Shoulder"
-msgstr "Épaule"
-
-#: core/ui/ui_scope.c
-msgctxt "BALL_ORGAN_CORE"
-msgid "Core"
-msgstr "Centre"
 
 #: core/ui/ui_screens.c
 msgctxt "TOP_CHIP_REPEAT"

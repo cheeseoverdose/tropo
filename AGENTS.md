@@ -2,8 +2,8 @@
 
 # Notes for coding agents
 
-**This fork, Tramper Nav Basic, is for the Baofeng DM-32UV only** (board `dm32`). Its CI
-([tramper-build.yml](.github/workflows/tramper-build.yml)) builds and tests that board alone. The other boards are
+**This fork, Tropo, is for the Baofeng DM-32UV only** (board `dm32`). Its CI
+([tropo-build.yml](.github/workflows/tropo-build.yml)) builds and tests that board alone. The other boards are
 RadioFoundry's and stay as they are: don't build, size, test or fix them, and don't hold a DM-32UV change back for
 them. Keep the layering below (`core/`, `board_t`, `CONFIG_` switches) all the same: it keeps RadioFoundry's updates
 easy to take in.

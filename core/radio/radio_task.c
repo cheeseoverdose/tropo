@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // The radio core's task: a request queue in front of the state machine (radio_sm.c), a status poll every
 // RADIO_POLL_MS, the DMR call stack every RADIO_TICK_MS, and a snapshot of the view that other tasks copy under a
 // mutex. It also implements the hotspot's radio operations (hotspot_radio_ops_t): they post requests and never wait,
@@ -33,8 +34,9 @@
 #if CONFIG_WEATHER
 #include "weather/weather.h"
 #endif
-#include "ballistics/compass.h"	// COMPASS_BUILT: the calculator's compass
-#include "ballistics/live.h"	// ... and its state for a computer
+#if CONFIG_TROPO_LINK
+#include "klink/klink.h"
+#endif
 #if CONFIG_SATELLITE_TLE
 #include "satellite/service.h"
 #endif
@@ -385,9 +387,8 @@ void radio_core_start(void)
 #if CONFIG_WEATHER
 	weather_set_lock(copy_lock, copy_unlock);	// the host link task writes it, the UI and radio tasks read it
 #endif
-#if COMPASS_BUILT
-	compass_set_lock(copy_lock, copy_unlock);	// the same: the compass on the host port, for the calculator
-	ball_live_set_lock(copy_lock, copy_unlock);	// the UI task writes the calculator's state, the host link reads it
+#if CONFIG_TROPO_LINK
+	klink_set_lock(copy_lock, copy_unlock);		// the link's data mode: the host link task asks, the radio task works
 #endif
 #if CONFIG_DMR_DATA_CORE
 	dmrDataServiceSetLock(data_lock, data_unlock);

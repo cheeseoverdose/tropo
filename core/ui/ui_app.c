@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // The UI's behavior (docs/ux/information-architecture.md, docs/spec/ui.md): the navigation stack, the keys with
 // one meaning everywhere (P3), Home, quick settings, banners and interruptions, key lock, Recent. No RTOS: ui.c
 // runs it in the UI task and the host simulator runs it on a PC.
@@ -33,7 +34,7 @@
 #include "hotspot/hotspot.h"
 #endif
 
-#define UI_STACK_MAX		8	// the scope simulator's pickers are seven levels from Home (Tools > Ballistics)
+#define UI_STACK_MAX		8	// the deepest pickers are seven levels from Home
 #define TOAST_MS		1800
 #define VOLUME_MS		3000	// the volume screen closes this long after the last key, the knob's bar after its last turn
 #define ENTRY_TIMEOUT_MS	10000
@@ -1998,9 +1999,6 @@ void ui_app_init(void)
 #if CONFIG_NAVIGATE
 	ui_navigate_reset();
 #endif
-#if CONFIG_BALLISTICS
-	ui_ballistics_reset();
-#endif
 	recent_n = 0;
 #if CONFIG_DMR
 	recent_seen_ms = 0;
@@ -2589,10 +2587,6 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 #endif
 #if CONFIG_NAVIGATE
 	if (ui_navigate_tick())
-		dirty = true;
-#endif
-#if CONFIG_BALLISTICS
-	if (ui_ballistics_tick(now_ms))
 		dirty = true;
 #endif
 #if CONFIG_SSTV

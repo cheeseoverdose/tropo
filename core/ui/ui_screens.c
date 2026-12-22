@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // Home, quick settings and the radio's name screen, laid out from the display size (docs/ux/information-architecture.md 3, 5;
 // docs/ux/wireframes). Regions top to bottom: status strip, place, talk target, activity, hint row.
 #include <string.h>
@@ -371,8 +372,9 @@ static const char *mode_word(const radio_view_t *v)
 	return v->ch.mode == RADIO_MODE_FM && v->am ? "AM" : ui_mode_name(v->ch.mode);
 }
 
-// What a computer on the cable has the radio doing: DATA in data mode (host-dgram.md), PKT in packet mode
-// (packet.md). With both on, the one the channel carries: datagrams go on DMR, packets on FM. NULL: neither
+// What a computer on the cable has the radio doing: DATA in data mode (host-dgram.md) or the link's data mode
+// (link-data.md), PKT in packet mode (packet.md). With both on, the one the channel carries: datagrams go on DMR,
+// packets on FM. NULL: neither
 static const char *host_mode_word(const ui_state_t *s, const radio_view_t *v)
 {
 #if CONFIG_HOST_DGRAM

@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // The air where the radio is (docs/spec/weather.md), from two sources. A weather instrument on the host port (a
 // bridge, the Pi): an NMEA 0183 MDA sentence ("$WIMDA,...*hh", any talker) as a bare '$' line, the way a phone or PC
 // feeds the position (core/aprs/aprs_host.c). And the weather reports of APRS stations the radio hears (core/aprs):
 // the nearest few are kept. Readers take a reading only while it is fresh: the instrument's when it is taken and
 // fresh (it is the closest station there is), else the nearest APRS station's that the settings take (any, or only
-// our own callsign's). The calculator (core/ui/ui_ballistics.c), Home and Tools > Weather show and use that; APRS puts
+// our own callsign's). Home and the Weather screen show that; APRS puts
 // only the instrument's in our beacons (weather_local). Built with CONFIG_WEATHER.
 //
-// The pressure is the station pressure, at the instrument or where the radio is: what a ballistic solver needs.
+// The pressure is the station pressure, at the instrument or where the radio is: what an instrument measures.
 // weather_sea_level reduces it for a report that wants the sea level's (APRS); an APRS station's sea level pressure
 // comes back to the radio's height through weather_station.
 //

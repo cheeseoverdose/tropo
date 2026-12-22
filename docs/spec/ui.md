@@ -132,7 +132,7 @@ without its label, for the cursor's steps. With 1024 channels a key took 0.34 s 
 |---|---|---|
 | Home | `home` | start, long BACK from anywhere |
 | Quick settings | `quick` | QUICK (`*`), or long SELECT on a radio without a QUICK key |
-| Hub | `hub` | SELECT on Home: 1 Contacts, 2 Messages, 3 Recent, 4 Zones (`CONFIG_ZONE_LIST`; without it Weather with `CONFIG_WEATHER`, else no 4), 5 Channels, 6 Tools, 7 Settings, 8 Ballistics (`CONFIG_BALLISTICS`), 9 Navigation (`CONFIG_NAVIGATE`: the pages Tools > Navigation opens; each keeps its number in a build without the other) (0 Last caller on a radio without CONTEXT) |
+| Hub | `hub` | SELECT on Home: 1 Contacts, 2 Messages, 3 Recent, 4 Zones (`CONFIG_ZONE_LIST`; without it Weather with `CONFIG_WEATHER`, else no 4), 5 Channels, 6 Tools, 7 Settings, 8 Navigation (`CONFIG_NAVIGATE`: the pages Tools > Navigation opens) (0 Last caller on a radio without CONTEXT) |
 | Find | `find` | a digit on Home |
 | Actions | `actions` | CONTEXT (`#`) on a person, a talkgroup, the last caller, a message |
 | Recent | `recent` | Hub 3 |

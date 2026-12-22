@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // Weak stand-ins for everything in ui_svc.h that another package owns. Each reports "not available", except the
 // settings store, which keeps values in RAM so the Settings screens work before storage-cps lands. A package that
 // owns one of these defines it without the weak attribute and the linker takes that one.
@@ -88,10 +89,6 @@ WEAK void ui_svc_beep_gain(uint8_t beep, uint8_t gain, uint32_t delay_ms)
 	(void)delay_ms;
 }
 WEAK void ui_svc_vibrate(uint8_t vibe) { (void)vibe; }
-#if CONFIG_BALLISTICS
-WEAK uint16_t ui_svc_ballistics_load(uint8_t *buf, uint16_t max) { (void)buf; (void)max; return 0; }
-WEAK bool ui_svc_ballistics_save(const uint8_t *buf, uint16_t len) { (void)buf; (void)len; return true; }
-#endif
 WEAK void ui_svc_ptt_block(bool blocked) { (void)blocked; }
 WEAK void ui_svc_dtmf_block(bool blocked) { (void)blocked; }
 WEAK void ui_svc_volume_hold(bool hold) { (void)hold; }
@@ -122,12 +119,6 @@ WEAK uint8_t ui_svc_ars_state(void) { return UI_ARS_OFF; }
 
 WEAK bool ui_svc_position(ui_position_t *out) { (void)out; return false; }
 WEAK bool ui_svc_weather(ui_weather_t *out) { (void)out; return false; }
-WEAK bool ui_svc_compass(ui_compass_t *out) { (void)out; return false; }
-WEAK bool ui_svc_aim(ui_aim_t *out) { (void)out; return false; }
-WEAK bool ui_svc_ball_set(ui_ball_set_t *out) { (void)out; return false; }
-WEAK uint16_t ui_svc_ball_book_load(uint8_t slot, uint8_t *buf, uint16_t max) { (void)slot; (void)buf; (void)max; return 0; }
-WEAK bool ui_svc_ball_book_save(uint8_t slot, const uint8_t *buf, uint16_t len) { (void)slot; (void)buf; (void)len; return true; }
-WEAK uint8_t ui_svc_ball_book_serial(void) { return 0; }
 #if CONFIG_SSTV
 WEAK bool ui_svc_sstv_open(uint16_t out_w) { (void)out_w; return true; }
 WEAK void ui_svc_sstv_close(void) {}

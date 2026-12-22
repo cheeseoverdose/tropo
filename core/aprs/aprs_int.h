@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 The Tramper Nav Basic Authors
+// Copyright (c) 2026 The Tropo Authors
 // Inside the APRS engine: what aprs.c (the engine: settings, beacon triggers, the view) and aprs_ax25.c (everything
 // AX.25: frames, AFSK jobs, messages, KISS, receive; CONFIG_APRS_AFSK) share. One state block, aprs_s: the radio task
 // changes it in aprs_tick / aprs_rf_* / aprs_rx_*, other tasks through the any-task calls; every access is under
@@ -100,8 +101,11 @@ typedef struct {
 	uint16_t rx_peak;
 	uint32_t rx_start_fails, rx_retry_ms;	// starts the board refused; the next try (RX_RETRY_MS later)
 	bool rx_retry_wait;			// the last start was refused: wait for rx_retry_ms
-#if CONFIG_KERCHUNK_LINK
-	bool rx_link;		// the receive path runs the Kerchunk link's modem (else AFSK's)
+#if CONFIG_TROPO_LINK
+	bool rx_link;		// the receive path runs the Tropo link's modem (else AFSK's)
+	bool link_on_ch;	// the radio sits on the link's channel, FM (data mode hears what is sent to it there)
+	uint8_t link_job;	// data mode's job the radio core has now: KLINK_JOB_* (klink.h; 0: none)
+	uint32_t link_next_ms;	// data mode's burst not before this (no memory for it a moment ago)
 #endif
 #endif
 #if CONFIG_PACKET

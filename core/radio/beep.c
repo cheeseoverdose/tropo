@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 The Tropo Authors
 // Beeps and alert tones (beep.h)
 #include <string.h>
 #include "radio/beep.h"
@@ -47,12 +48,6 @@ static const beep_seg_t p_call_alert[] = { { 1400, 40 }, { 1100, 40 }, { 1400, 4
 // Power-up, once Home is on the screen: the radio ready. A quick zip up from 1 to 3.1 kHz into a bright D6 ding that
 // rings out (0.75 s)
 static const beep_seg_t p_boot[] = { { 1000 | BEEP_HZ_GLIDE, 150 }, { 3100, 0 }, { 1175 | BEEP_HZ_DING, 600 } };
-// The scope simulator (core/ui/ui_scope.c): a rifle shot, the noise's brightness falling from 3.8 kHz as it fades
-// (300 ms); a 12 inch gong and a full-size silhouette plate ringing (the bigger plate lower and longer); a spray can
-static const beep_seg_t p_shot[] = { { 3800 | BEEP_HZ_BURST, 300 }, { 0, 0 } };
-static const beep_seg_t p_gong[] = { { 620 | BEEP_HZ_GONG, 1800 } };
-static const beep_seg_t p_gong_big[] = { { 330 | BEEP_HZ_GONG, 2600 } };
-static const beep_seg_t p_spray[] = { { 3900 | BEEP_HZ_BURST, 650 }, { 3300, 0 } };
 // A key opened a menu, a list or a page: a bright buzzing blip (narrow pulses, their overtones folding back down the
 // band as a small game's sound does), G6 swelling in over 14 ms and held, then sliding up a fifth to D7 in 80 ms as it
 // fades, its tail falling 4 dB each 20 ms, all one tied sound (0.2 s)
@@ -100,10 +95,6 @@ static const struct {
 	[BEEP_SYSTEM_BACK] = PAT(p_system_back),
 	[BEEP_CALL_ALERT] = PAT(p_call_alert),
 	[BEEP_BOOT] = PAT(p_boot),
-	[BEEP_SHOT] = PAT(p_shot),
-	[BEEP_GONG] = PAT(p_gong),
-	[BEEP_GONG_BIG] = PAT(p_gong_big),
-	[BEEP_SPRAY] = PAT(p_spray),
 	[BEEP_MENU] = PAT(p_menu),
 	[BEEP_BACK] = PAT(p_back),
 };
@@ -335,8 +326,8 @@ void beep_service(bool shared, uint32_t now_ms)
 	}
 }
 
-// The voices: a sine, white noise (BEEP_HZ_NOISE), a ding (BEEP_HZ_DING), pulses (BEEP_HZ_PULSE), a burst and a plate
-enum { VOICE_SINE, VOICE_NOISE, VOICE_DING, VOICE_PULSE, VOICE_BURST, VOICE_GONG };
+// The voices: a sine, white noise (BEEP_HZ_NOISE), a ding (BEEP_HZ_DING), pulses (BEEP_HZ_PULSE) and a burst
+enum { VOICE_SINE, VOICE_NOISE, VOICE_DING, VOICE_PULSE, VOICE_BURST };
 #define PULSE_Q15	131072		// a pulse's height: 4 times the level, about a tone's loudness (a narrow pulse is
 					// quiet for its peak)
 #define NOISE_Q15	24576		// 0.75 of the level: a little under a tone's loudness, as noise sounds louder
@@ -347,12 +338,6 @@ static const int16_t ding_gain[3] = { 10813, 9830, 20316 };
 #define DING_SLOW	1174405
 #define DING_FAST_FALL	16744983
 #define DING_SLOW_FALL	16770227
-// A plate's partials: their pitch over its hz (Q8: 1, 1.59, 2.23, 2.92), their gains (Q15, the sum under full scale)
-// and how long each rings to 1/e at 600 Hz, ms (a lower plate rings longer, as 600 / hz). Its clank: 6 ms of noise
-static const uint16_t gong_ratio[4] = { 256, 407, 571, 748 };
-static const int16_t gong_gain[4] = { 12000, 9000, 6200, 4000 };
-static const uint16_t gong_ring_ms[4] = { 700, 480, 300, 170 };
-#define GONG_CLANK	48	// samples
 #define BURST_ALPHA_Q2	103	// 2 pi / 8000 Hz in Q15, times 4: a one-pole low-pass's alpha is f * 103 / 4
 
 // A step's echo (BEEP_MS_DOWN): 0 to 7 steps of 4 dB under the pattern's level, Q15
@@ -395,17 +380,6 @@ static void gen_load(beep_gen_t *g)
 		g->step = hz << 16;
 		g->dstep = g->len == 0 ? 0u : to >= hz ? ((to - hz) << 16) / g->len : 0u - (((hz - to) << 16) / g->len);
 		g->ring[0] = 0;
-	} else if ((s->hz & BEEP_HZ_GONG) == BEEP_HZ_GONG && hz != 0) {
-		g->voice = VOICE_GONG;
-		g->ring[0] = 1 << 24;	// the clank
-		for (uint32_t k = 0; k < 4u; k++) {
-			g->ph[k] = 0;
-			g->dph[k] = (uint32_t)(((uint64_t)hz * gong_ratio[k] << 24) / AUDIO_RATE_HZ);
-			uint32_t ms = (uint32_t)gong_ring_ms[k] * 600u / hz;
-			uint32_t n = ms * (AUDIO_RATE_HZ / 1000u);
-			g->env[k] = 1 << 24;
-			g->fall[k] = (int32_t)((1u << 24) - (n != 0 ? (1u << 24) / n : (1u << 24)));	// e^-1/n near enough
-		}
 	} else if ((s->hz & BEEP_HZ_DING) != 0) {
 		g->voice = VOICE_DING;
 		g->ring[0] = DING_FAST;
@@ -502,25 +476,6 @@ static bool beep_gen_next(beep_gen_t *g, int32_t *v)
 			al = al > 32767 ? 32767 : al;
 			g->ring[0] += (int32_t)(((int64_t)al * (r - g->ring[0])) >> 15);
 			w = g->ring[0];
-		} else if (g->voice == VOICE_GONG) {
-			w = 0;
-			for (uint32_t k = 0; k < 4u; k++) {
-				int32_t p = (int32_t)(((int64_t)sine_at(g->ph[k]) * gong_gain[k]) >> 15);
-				w += (int32_t)(((int64_t)p * g->env[k]) >> 24);
-				g->ph[k] += g->dph[k];
-				g->env[k] = (int32_t)(((int64_t)g->env[k] * g->fall[k]) >> 24);
-			}
-			if (g->len - g->left < GONG_CLANK) {
-				// the strike: noise under a fast fall, the first few milliseconds only
-				uint32_t x = g->noise;
-				x ^= x << 13;
-				x ^= x >> 17;
-				x ^= x << 5;
-				g->noise = x;
-				w += (int32_t)((((int64_t)((int32_t)(x >> 16) - 32768)) * g->ring[0]) >> 25);
-				g->ring[0] = (int32_t)(((int64_t)g->ring[0] * 15938355) >> 24);	// 0.95 a sample
-			}
-			w = w > 32767 ? 32767 : w < -32767 ? -32767 : w;
 		} else if (g->voice == VOICE_DING) {
 			// the overtones at 1, 2 and 3 times the phase (their turns wrap with it), then the two falling parts
 			w = 0;

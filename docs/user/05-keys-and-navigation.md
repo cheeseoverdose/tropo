@@ -59,8 +59,8 @@ The Home screen is the base. Every other screen is at most three levels away fro
 ```
 Home
  |-- *            Quick settings
- |-- OK           Hub: 1 Contacts, 2 Messages, 3 Recent, 4 Zones, 5 Channels, 6 Tools, 7 Settings, 8 Ballistics,
- |                    9 Navigation (a radio without # gets 0 Last caller at the top; one built without the
+ |-- OK           Hub: 1 Contacts, 2 Messages, 3 Recent, 4 Zones, 5 Channels, 6 Tools, 7 Settings,
+ |                    8 Navigation (a radio without # gets 0 Last caller at the top; one built without the
  |                    Zones list has Weather at 4)
  |-- #            Actions for the last caller
  |-- hold #       Talk target picker (DMR)

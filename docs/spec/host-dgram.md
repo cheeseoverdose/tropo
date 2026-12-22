@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 The Tramper Nav Basic Authors -->
+<!-- Copyright (c) 2026 The Tropo Authors -->
 
 # Data mode
 
@@ -133,7 +134,7 @@ way: SEND, then READ until its tag ends. Two in the queue keep the air busy betw
 Longer messages are the computer's to cut into datagrams and put together again, each beginning with the callsign.
 A computer that budgets air time counts a confirmed datagram at POLL's tries times one try with the full header
 (2), and may send unconfirmed where its own exchange says what was lost: then a datagram is on air once, for a time
-known beforehand. The Tramper Pi kit (a Raspberry Pi on the cable, with a panel for a phone) is one such computer:
+known beforehand. The Tropo Pi kit (a Raspberry Pi on the cable, with a panel for a phone) is one such computer:
 its messages and files go confirmed, its mail check-ins' frames unconfirmed.
 
 ## 8. Tests
